@@ -2,16 +2,17 @@
 
 Scratch notes for upcoming work. Delete this file once these are done or moved to issues.
 
-## 1. Validate a config against our API
+## 1. Validate every config at runtime, and fail loudly
 
-Check that a form config complies with the API it submits to, not only that it's a valid config.
+Every config passed to react-all-in-one-form should go through Zod at runtime, so an invalid one throws a clear error instead of misbehaving later.
 
-- Today: `parseFormConfig` / `formConfigSchema` (Zod) and `form-config.schema.json` check the config's own shape.
-- Wanted: compare the config with the API's contract, for example:
-  - every field id maps to a property the API accepts, with a compatible type (number ↔ number, file ↔ multipart, select options ↔ enum);
-  - every field the API requires is collected on every path to `$submit`;
-  - no field is sent that the API doesn't know about.
-- Open questions: what describes the API? (A JSON Schema for the request body, OpenAPI, or a Zod schema?) Is this a library function (`checkConfigAgainstSchema(config, apiSchema)`), a CLI (`npx react-all-in-one-form check form.json --api openapi.yaml`), or both?
+- Today it's opt-in. `parseFormConfig` / `defineForm` validate with `formConfigSchema`, but `new FlowManager(config)`, `FlowManagerProvider`, `useFormFlow`, `FormFlowDiagram` and the engine functions take the config as given. A typo'd step id or a bad rule from a hand-built or fetched config isn't caught until it breaks mid-flow.
+- Plan:
+  - Validate in the `FlowManager` constructor (it backs the provider and the hooks) and in `FormFlowDiagram`. Skip configs that already passed `parseFormConfig`, e.g. by marking parsed configs with a WeakSet so they're only checked once.
+  - Throw one error that lists every issue with its path (`steps[2].next[0].goTo: Unknown step "lanlord"`), using `z.prettifyError` or similar. Use a named class, e.g. `FormConfigError`, so apps can catch it.
+  - In React, throw during render so error boundaries catch it. Consider a dev-only `console.error` with the same report.
+  - Also validate `initialAnswers` and `draft` loosely (an object; a draft with `formId`, `stepId`, `answers`), and the field registry: every field `type` used by the config has a component, so a missing one throws "No component registered for type "file"" rather than rendering nothing.
+- Tests: an invalid config passed straight to the provider, `useFormFlow` and the diagram throws `FormConfigError` with readable paths; a parsed config isn't re-validated.
 
 ## 2. Branching sanity check ("the form is saying this. Is that right?")
 
