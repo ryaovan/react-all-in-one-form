@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint, format, typecheck, test
+        run: npm run check
+
+      - name: JSON Schema is up to date
+        run: |
+          npm run schema:json
+          git diff --exit-code -- form-config.schema.json || {
+            echo "::error::form-config.schema.json is stale. Run npm run schema:json and commit it."
+            exit 1
+          }
+
+      - run: npm run build
+
+      - name: Check the published package (publint, are-the-types-wrong)
+        run: |
+          npx --yes publint@0.3 --strict
+          npx --yes @arethetypeswrong/cli@0.18 --pack .

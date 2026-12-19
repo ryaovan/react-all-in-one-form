@@ -1,0 +1,49 @@
+# Publishes to npm when you push a version tag:
+#
+#   npm version patch   # or minor / major: bumps package.json, commits, tags vX.Y.Z
+#   git push --follow-tags
+#
+# Uses npm trusted publishing (OIDC), so there's no npm token to store. One-time setup
+# on npmjs.com: package Settings → Trusted publishing → GitHub Actions, with
+# repository ryaovan/react-all-in-one-form, workflow file release.yml and environment npm.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing + provenance
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Tag matches package.json version
+        run: |
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $version"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      # prepublishOnly runs the checks, regenerates the JSON Schema and builds.
+      - run: npm publish
