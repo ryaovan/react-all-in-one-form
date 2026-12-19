@@ -11,12 +11,11 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   FlowFields,
   FlowForm,
   FlowManagerProvider,
-  findResumePoint,
   formConfigSchema,
   formatFileSize,
   isFile,
@@ -24,6 +23,7 @@ import {
   useFlowManagerInstance,
   useFlowNavigation,
   useSaveDraft,
+  useFlowSections,
   type FlowDraft,
   useFlowReview,
   useFlowSelector,
@@ -195,30 +195,11 @@ function FormPanel({ submitted }: { submitted: Answers | null }) {
   );
 }
 
-/**
- * A select for jumping between the sections the answers lead through. Steps already
- * visited are always open. Later steps open once every step before them validates:
- * fastForward() rebuilds the history up to the first gap, then goToStep() lands on
- * the one clicked. Steps past the first gap stay locked.
- */
+/** A "Jump to section" select, built on useFlowSections. */
 function StepNav() {
-  const manager = useFlowManagerInstance();
-  const config = useFlowSelector((s) => s.config);
-  const answers = useFlowSelector((s) => s.answers);
-  const path = useFlowSelector((s) => s.path);
-  const history = useFlowSelector((s) => s.history);
-  const currentId = useFlowSelector((s) => s.step.id);
-  const resume = useMemo(() => findResumePoint(config, answers), [config, answers]);
-
-  const go = (stepId: string) => {
-    if (!history.includes(stepId)) manager.fastForward();
-    manager.goToStep(stepId);
-  };
-
-  const items = path.map((id, i) => ({
-    value: id,
-    label: `${i + 1}. ${config.steps.find((s) => s.id === id)!.title}`,
-  }));
+  const { sections, current, goTo } = useFlowSections();
+  const items = sections.map((s) => ({ value: s.id, label: `${s.number}. ${s.title}` }));
+  const currentId = current?.id ?? null;
 
   return (
     <div className="flex items-center gap-3">
@@ -228,27 +209,22 @@ function StepNav() {
       <Select
         items={items}
         value={currentId}
-        onValueChange={(id: string | null) => id && id !== currentId && go(id)}
+        onValueChange={(id: string | null) => id && id !== currentId && goTo(id)}
       >
         <SelectTrigger size="sm" className="min-w-0 flex-1" aria-labelledby="section-select-label">
           <SelectValue />
         </SelectTrigger>
         {/* Open below the trigger, so the first sections never end up off-screen. */}
         <SelectContent alignItemWithTrigger={false}>
-          {items.map(({ value: id, label }) => {
-            const reachable = history.includes(id) || resume.history.includes(id);
-            const complete =
-              resume.history.includes(id) && (id !== resume.stepId || resume.reason !== "invalid");
-            return (
-              <SelectItem key={id} value={id} disabled={!reachable}>
-                {label}
-                {complete && <Check className="text-atom-green" aria-label="complete" />}
-                {!reachable && (
-                  <span className="text-xs text-muted-foreground">finish earlier sections</span>
-                )}
-              </SelectItem>
-            );
-          })}
+          {sections.map((s) => (
+            <SelectItem key={s.id} value={s.id} disabled={!s.isReachable}>
+              {s.number}. {s.title}
+              {s.isComplete && <Check className="text-atom-green" aria-label="complete" />}
+              {!s.isReachable && (
+                <span className="text-xs text-muted-foreground">finish earlier sections</span>
+              )}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </div>
