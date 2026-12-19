@@ -197,23 +197,23 @@ Steps are a **flat list**. Order in the array doesn't matter for flow — each s
 
 ### Fields
 
-| Key            | Description                                                                                                                            |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`           | Unique across the whole form; the answer is stored under this key.                                                                     |
-| `type`         | `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox`, `file`.                                                   |
-| `label`        | Label shown to the user.                                                                                                               |
-| `description`  | Optional helper text.                                                                                                                  |
-| `required`     | `true` if the field must be filled (or, for a checkbox, ticked) to continue.                                                           |
-| `options`      | For `select` / `radio`: `[{ "value", "label" }]`.                                                                                      |
-| `defaultValue` | Optional starting value (not for `file`).                                                                                              |
-| `placeholder`  | Optional hint text, for text-like, `number` and `select` fields. On a masked field it replaces the generated `(___) ___-____` hint.    |
-| `mask`         | Optional, for text-like fields. See [Input masks](#input-masks).                                                                       |
-| `accept`       | For `file`: allowed types, as in HTML's `accept`: `"image/*,.pdf"`. Checked on validation too.                                         |
-| `multiple`     | For `file`: allow several files (the answer is always a `File[]`).                                                                     |
-| `maxFiles`     | For `file` with `multiple`: most files allowed.                                                                                        |
-| `maxSize`      | For `file`: largest size per file, in bytes.                                                                                           |
-| `visibleWhen`  | Optional condition; the field only renders (and validates) when it's true.                                                             |
-| `validation`   | Optional list of rules: `min` / `max` (numbers), `minLength` / `maxLength` / `pattern` (text), each `{ "rule", "value", "message"? }`. |
+| Key            | Description                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Unique across the whole form; the answer is stored under this key.                                                                                            |
+| `type`         | `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox`, `file`.                                                                          |
+| `label`        | Label shown to the user.                                                                                                                                      |
+| `description`  | Optional helper text.                                                                                                                                         |
+| `required`     | `true` if the field must be filled (or, for a checkbox, ticked) to continue.                                                                                  |
+| `options`      | For `select` / `radio`: `[{ "value", "label" }]`.                                                                                                             |
+| `defaultValue` | Optional starting value (not for `file`).                                                                                                                     |
+| `placeholder`  | Optional hint text, for text-like, `number` and `select` fields. On a masked field it replaces the generated `(___) ___-____` hint.                           |
+| `mask`         | Optional, for text-like fields. See [Input masks](#input-masks).                                                                                              |
+| `accept`       | For `file`: allowed types, as in HTML's `accept`: `"image/*,.pdf"`. Checked on validation too.                                                                |
+| `multiple`     | For `file`: allow several files (the answer is always a `File[]`).                                                                                            |
+| `maxFiles`     | For `file` with `multiple`: most files allowed.                                                                                                               |
+| `maxSize`      | For `file`: largest size per file, in bytes.                                                                                                                  |
+| `visibleWhen`  | Optional condition; the field only renders (and validates) when it's true.                                                                                    |
+| `validation`   | Optional list of rules: `min` / `max` (numbers), `minLength` / `maxLength` / `pattern` (text; must be a valid regex), each `{ "rule", "value", "message"? }`. |
 
 ### Navigation (`next`)
 
@@ -228,6 +228,8 @@ Steps are a **flat list**. Order in the array doesn't matter for flow — each s
   ```
 
 - `"$submit"` — submit the form.
+
+Steps only move forward: a `next` that could lead back to an earlier step is a config error. To revisit a step, users go Back or use `goToStep` (e.g. Edit buttons on a review step).
 
 ### Conditions
 

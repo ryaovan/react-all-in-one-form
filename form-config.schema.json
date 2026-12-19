@@ -166,7 +166,8 @@
                                 "const": "pattern"
                               },
                               "value": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "A JavaScript regular expression, without slashes, e.g. ^[A-Z]{2}\\d{4}$."
                               },
                               "message": {
                                 "type": "string"
@@ -325,7 +326,8 @@
                                 "const": "pattern"
                               },
                               "value": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "A JavaScript regular expression, without slashes, e.g. ^[A-Z]{2}\\d{4}$."
                               },
                               "message": {
                                 "type": "string"
@@ -475,7 +477,8 @@
                                 "const": "pattern"
                               },
                               "value": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "A JavaScript regular expression, without slashes, e.g. ^[A-Z]{2}\\d{4}$."
                               },
                               "message": {
                                 "type": "string"
@@ -646,7 +649,8 @@
                                 "const": "pattern"
                               },
                               "value": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "A JavaScript regular expression, without slashes, e.g. ^[A-Z]{2}\\d{4}$."
                               },
                               "message": {
                                 "type": "string"
@@ -813,7 +817,8 @@
                                 "const": "pattern"
                               },
                               "value": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "A JavaScript regular expression, without slashes, e.g. ^[A-Z]{2}\\d{4}$."
                               },
                               "message": {
                                 "type": "string"
@@ -959,7 +964,8 @@
                                 "const": "pattern"
                               },
                               "value": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "A JavaScript regular expression, without slashes, e.g. ^[A-Z]{2}\\d{4}$."
                               },
                               "message": {
                                 "type": "string"

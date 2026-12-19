@@ -4,6 +4,7 @@ import {
   buildFieldSchema,
   evaluateCondition,
   fileMatchesAccept,
+  formConfigSchema,
   formatFileSize,
   toFormData,
   getReview,
@@ -62,6 +63,57 @@ describe("config schema", () => {
       parseFormConfig(withField({ type: "radio", options, placeholder: "x" })),
     ).toThrow();
     expect(() => parseFormConfig(withField({ type: "checkbox", placeholder: "x" }))).toThrow();
+  });
+
+  const issues = (input: unknown) => {
+    const result = formConfigSchema.safeParse(input);
+    return result.success
+      ? []
+      : result.error.issues.map((i) => ({ path: i.path, message: i.message }));
+  };
+  const form = (steps: unknown[]) => ({ id: "x", version: 1, title: "X", start: "a", steps });
+
+  it("rejects pattern rules that aren't valid regular expressions", () => {
+    const withPattern = (value: string) =>
+      form([
+        {
+          id: "a",
+          title: "A",
+          fields: [
+            { id: "code", type: "text", label: "Code", validation: [{ rule: "pattern", value }] },
+          ],
+          next: "$submit",
+        },
+      ]);
+    expect(issues(withPattern("^[A-Z]{2}\\d{4}$"))).toEqual([]);
+    expect(issues(withPattern("([a-z]"))).toEqual([
+      {
+        path: ["steps", 0, "fields", 0, "validation", 0, "value"],
+        message: "Not a valid regular expression",
+      },
+    ]);
+  });
+
+  it("rejects steps that can loop back on themselves", () => {
+    const step = (id: string, next: unknown) => ({ id, title: id, next });
+    // Only reachable through one branch of a rule list, and not via `start` directly.
+    expect(
+      issues(
+        form([
+          step("a", [{ if: { field: "f", equals: "x" }, goTo: "b" }, { goTo: "$submit" }]),
+          { ...step("b", "c"), fields: [{ id: "f", type: "text", label: "F" }] },
+          step("c", "b"),
+        ]),
+      ),
+    ).toEqual([
+      {
+        path: ["steps", 2, "next"],
+        message:
+          "Steps loop back on themselves: b → c → b. Use Back or goToStep to revisit a step.",
+      },
+    ]);
+    expect(issues(form([step("a", "a")]))[0]?.message).toContain("a → a");
+    expect(issues(form([step("a", "b"), step("b", "$submit")]))).toEqual([]);
   });
 
   it("reports broken references and duplicates", () => {

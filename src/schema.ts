@@ -71,6 +71,15 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
 // Fields
 // ---------------------------------------------------------------------------
 
+function isValidRegex(source: string): boolean {
+  try {
+    new RegExp(source);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const validationRuleSchema = z.discriminatedUnion("rule", [
   z.strictObject({ rule: z.literal("min"), value: z.number(), message: z.string().optional() }),
   z.strictObject({ rule: z.literal("max"), value: z.number(), message: z.string().optional() }),
@@ -84,7 +93,14 @@ const validationRuleSchema = z.discriminatedUnion("rule", [
     value: z.number().int().nonnegative(),
     message: z.string().optional(),
   }),
-  z.strictObject({ rule: z.literal("pattern"), value: z.string(), message: z.string().optional() }),
+  z.strictObject({
+    rule: z.literal("pattern"),
+    value: z
+      .string()
+      .refine(isValidRegex, { message: "Not a valid regular expression" })
+      .describe("A JavaScript regular expression, without slashes, e.g. ^[A-Z]{2}\\d{4}$."),
+    message: z.string().optional(),
+  }),
 ]);
 
 export type ValidationRule = z.infer<typeof validationRuleSchema>;
@@ -284,6 +300,25 @@ export const formConfigSchema = formObjectSchema.superRefine((form, ctx) => {
     }
   };
 
+  // The flow only moves forward (Back and goToStep walk the history), so a `next`
+  // that can lead back to an earlier step would trap the user in a loop.
+  const targets = new Map(
+    form.steps.map((step) => [
+      step.id,
+      typeof step.next === "string" ? [step.next] : step.next.map((r) => r.goTo),
+    ]),
+  );
+  const cycle =
+    findCycle(form.start, targets) ?? form.steps.map((s) => findCycle(s.id, targets)).find(Boolean);
+  if (cycle) {
+    const s = form.steps.findIndex((step) => step.id === cycle[cycle.length - 2]);
+    ctx.addIssue({
+      code: "custom",
+      path: ["steps", s, "next"],
+      message: `Steps loop back on themselves: ${cycle.join(" → ")}. Use Back or goToStep to revisit a step.`,
+    });
+  }
+
   form.steps.forEach((step, s) => {
     if (typeof step.next === "string") {
       checkTarget(step.next, ["steps", s, "next"]);
@@ -299,6 +334,28 @@ export const formConfigSchema = formObjectSchema.superRefine((form, ctx) => {
     });
   });
 });
+
+/** Depth-first search from `from`; returns the first loop found, e.g. ["a", "b", "a"]. */
+function findCycle(from: string, targets: Map<string, string[]>): string[] | undefined {
+  const path: string[] = [];
+  const onPath = new Set<string>();
+  const done = new Set<string>();
+  const visit = (id: string): string[] | undefined => {
+    if (onPath.has(id)) return [...path.slice(path.indexOf(id)), id];
+    if (done.has(id) || !targets.has(id)) return undefined;
+    path.push(id);
+    onPath.add(id);
+    for (const next of targets.get(id)!) {
+      const cycle = visit(next);
+      if (cycle) return cycle;
+    }
+    path.pop();
+    onPath.delete(id);
+    done.add(id);
+    return undefined;
+  };
+  return visit(from);
+}
 
 export type FormConfig = z.infer<typeof formConfigSchema>;
 /** What you write: same as FormConfig, but defaulted keys (like `fields`) are optional. */
