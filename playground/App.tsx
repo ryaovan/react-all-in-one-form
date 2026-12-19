@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Loader2,
   Pencil,
+  FastForward,
   RotateCcw,
   Save,
   Send,
@@ -180,6 +181,7 @@ function FormPanel({ submitted }: { submitted: Answers | null }) {
   if (status === "success") return <Submitted answers={submitted} />;
   return (
     <FlowForm className="flex flex-col gap-6 p-6">
+      <SkipToReview />
       <StepHeader />
       <ReviewSummary />
       <FieldGroup>
@@ -280,6 +282,46 @@ function NavButtons() {
           )}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// A finished application (minus the terms checkbox) for the example config. Owners skip
+// the landlord step, so no file upload is needed to reach the review.
+const sampleAnswers: Answers = {
+  fullName: "Ada Lovelace",
+  email: "ada@example.com",
+  age: 36,
+  petType: "dog",
+  firstPet: false,
+  dogSize: "small",
+  dailyWalkMinutes: 45,
+  housingType: "apartment",
+  ownership: "own",
+};
+
+/**
+ * Demo of fastForward: load answers, then jump to where they run out. With the sample
+ * that's the review step; after a JSON edit it may stop earlier, on the first gap.
+ */
+function SkipToReview() {
+  const manager = useFlowManagerInstance();
+  const isReview = useFlowSelector((s) => s.step.type === "review");
+  if (isReview) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
+      <span>Demo: resume a filled-in application</span>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          manager.setAnswers(sampleAnswers);
+          manager.fastForward();
+        }}
+      >
+        <FastForward /> Fast-forward to review
+      </Button>
     </div>
   );
 }
