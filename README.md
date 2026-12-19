@@ -173,11 +173,34 @@ return <input {...props} />;
 
 The pure functions (`applyMask`, `formatMask`, `unmask`, `isMaskComplete`, `getMaskPlaceholder`, `maskInputChange`) are exported too.
 
+## Flow visualizer
+
+`FormFlowDiagram` draws a config as a state machine on a pan/zoom canvas (built on [React Flow](https://reactflow.dev)): each step is a card listing its fields, and each `next` rule is an arrow labelled with its condition. Layout is automatic (top-to-bottom or left-to-right), and cards can be dragged.
+
+```tsx
+import "@xyflow/react/dist/style.css";
+import { FormFlowDiagram } from "react-all-in-one-form/visualizer";
+
+<div style={{ height: 600 }}>
+  <FormFlowDiagram config={config} />
+</div>;
+```
+
+- **Conditions on arrows:** `petType = dog`, `otherwise` (dashed) for a fallback rule.
+- **Fields show their `visibleWhen`:** e.g. `shown if housingType = house AND petType = dog`.
+- **Live highlighting:** pass `answers` and `currentStepId` (from `useFormFlow`) to light up the current step and the path the answers lead through.
+- **Spec warnings on cards:** unreachable steps, rule lists with no fallback that could get stuck (unless they cover every option of a required choice), and rules placed after a fallback.
+
+The visualizer is a separate entry point, so the core package doesn't pull in React Flow. Install it alongside: `npm i @xyflow/react`.
+
+`buildFlowGraph(config)` returns the same graph as plain data (nodes, edges, labels, warnings) if you'd rather draw it with something else.
+
 ## Development
 
 ```bash
 nvm use              # Node version from .nvmrc
 npm install
+npm run dev          # playground: try the example form beside its live flow diagram, or edit the JSON
 npm test             # vitest
 npm run typecheck
 npm run lint         # eslint (lint:fix to autofix)
