@@ -3,7 +3,7 @@
 All notable changes to this project. Generated from [Conventional Commits](https://www.conventionalcommits.org) by [git-cliff](https://git-cliff.org).
 
 
-## Unreleased
+## [0.2.0](https://github.com/ryaovan/react-all-in-one-form/compare/v0.1.4...v0.2.0) - 2026-12-19
 
 ### ⚠️ Breaking changes
 
@@ -12,10 +12,21 @@ All notable changes to this project. Generated from [Conventional Commits](https
 ### 🚀 Features
 
 - **react:** Manage focus and announce steps in FlowForm ([290df39](https://github.com/ryaovan/react-all-in-one-form/commit/290df3995e0dcf94cdc34deaa89dce9e230165d3))
+- Save drafts and resume them on the right step ([62a8c4d](https://github.com/ryaovan/react-all-in-one-form/commit/62a8c4d578f855250c259aee21c6a2e4255ab3ac))
+- Add useFlowSections for section navs, and forward goToStep ([9917c31](https://github.com/ryaovan/react-all-in-one-form/commit/9917c3157441294d89fda57068d08479af9a9934))
 
 ### 🐛 Bug fixes
 
 - **config:** Reject invalid regex patterns and steps that loop back ([30bb68e](https://github.com/ryaovan/react-all-in-one-form/commit/30bb68ec6d7d4ab3a85fa5f1be6d03ff2f5e8537))
+
+### 📚 Documentation
+
+- **readme:** List everything the toolkit includes ([ad2174a](https://github.com/ryaovan/react-all-in-one-form/commit/ad2174aa127e44776186de6f7589aed22996f404))
+- **playground:** Add a fast-forward-to-review demo ([ca0c40f](https://github.com/ryaovan/react-all-in-one-form/commit/ca0c40fa63d5bae4e9b35a7e1648a16168f4118f))
+- **readme:** Show what's included as a table ([cc3a916](https://github.com/ryaovan/react-all-in-one-form/commit/cc3a916ad8c5c91b15fcb58a4e435885920173c6))
+- **playground:** Add a section nav bar above the form ([ce8fd74](https://github.com/ryaovan/react-all-in-one-form/commit/ce8fd74951c0a7834f90f7f38ae0b3df9f7334b2))
+- **playground:** Switch the section nav to a select ([63b652d](https://github.com/ryaovan/react-all-in-one-form/commit/63b652d95402b134085f767b9995e73ef8fc7b7f))
+- **playground:** Build the section select on useFlowSections ([15cfade](https://github.com/ryaovan/react-all-in-one-form/commit/15cfadeed98b3c247d03c1733e31c217c2c080c7))
 
 ### 📦 Build and dependencies
 
