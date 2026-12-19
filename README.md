@@ -156,6 +156,7 @@ The pure functions (`applyMask`, `formatMask`, `unmask`, `isMaskComplete`, `getM
 ## Development
 
 ```bash
+nvm use              # Node version from .nvmrc
 npm install
 npm test             # vitest
 npm run typecheck
