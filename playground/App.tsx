@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Loader2,
   Pencil,
@@ -10,11 +11,12 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   FlowFields,
   FlowForm,
   FlowManagerProvider,
+  findResumePoint,
   formConfigSchema,
   formatFileSize,
   isFile,
@@ -182,6 +184,7 @@ function FormPanel({ submitted }: { submitted: Answers | null }) {
   return (
     <FlowForm className="flex flex-col gap-6 p-6">
       <SkipToReview />
+      <StepNav />
       <StepHeader />
       <ReviewSummary />
       <FieldGroup>
@@ -189,6 +192,74 @@ function FormPanel({ submitted }: { submitted: Answers | null }) {
       </FieldGroup>
       <NavButtons />
     </FlowForm>
+  );
+}
+
+/**
+ * Jump between the sections on the path the answers lead through. Steps already
+ * visited are always open. Later steps open once every step before them validates:
+ * fastForward() rebuilds the history up to the first gap, then goToStep() lands on
+ * the one clicked. Steps past the first gap stay locked.
+ */
+function StepNav() {
+  const manager = useFlowManagerInstance();
+  const config = useFlowSelector((s) => s.config);
+  const answers = useFlowSelector((s) => s.answers);
+  const path = useFlowSelector((s) => s.path);
+  const history = useFlowSelector((s) => s.history);
+  const currentId = useFlowSelector((s) => s.step.id);
+  const resume = useMemo(() => findResumePoint(config, answers), [config, answers]);
+
+  const go = (stepId: string) => {
+    if (!history.includes(stepId)) manager.fastForward();
+    manager.goToStep(stepId);
+  };
+
+  return (
+    <nav aria-label="Form sections" className="-mx-2">
+      <ol className="flex flex-wrap gap-1">
+        {path.map((id, i) => {
+          const step = config.steps.find((s) => s.id === id)!;
+          const current = id === currentId;
+          const reachable = history.includes(id) || resume.history.includes(id);
+          const complete =
+            resume.history.includes(id) && (id !== resume.stepId || resume.reason !== "invalid");
+          return (
+            <li key={id} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => go(id)}
+                disabled={!reachable || current}
+                aria-current={current ? "step" : undefined}
+                title={reachable ? step.title : "Finish the earlier sections first"}
+                className={[
+                  "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs whitespace-nowrap transition-colors",
+                  current
+                    ? "bg-accent text-accent-foreground"
+                    : reachable
+                      ? "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                      : "text-muted-foreground/50",
+                ].join(" ")}
+              >
+                <span
+                  className={[
+                    "flex size-4 items-center justify-center rounded-full border text-[10px]",
+                    current
+                      ? "border-primary text-primary"
+                      : complete
+                        ? "border-atom-green bg-atom-green/15 text-atom-green"
+                        : "border-current",
+                  ].join(" ")}
+                >
+                  {complete && !current ? <Check className="size-3" /> : i + 1}
+                </span>
+                {step.title}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
