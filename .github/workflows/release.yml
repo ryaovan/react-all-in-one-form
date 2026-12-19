@@ -1,16 +1,43 @@
-# Publishes to npm when you push a version tag:
+# Publishes to npm and creates a GitHub Release. Two ways to start it:
 #
-#   npm version patch   # or minor / major: bumps package.json, commits, tags vX.Y.Z
-#   git push --follow-tags
+# 1. Manually (Actions → Release → Run workflow, or `gh workflow run release.yml -f bump=minor`):
+#    bumps package.json, commits "Release vX.Y.Z" to main, tags it, then publishes.
+# 2. Pushing a version tag yourself, e.g. after `npm version patch && git push --follow-tags`.
+#    The tag must match package.json's version.
 #
-# Authenticates with the NPM_TOKEN repository secret: an npm granular access token with
-# read and write access to this package (and "bypass 2FA" if your account requires 2FA
-# for publishing). Provenance links each published version to the run that built it.
+# Pre-release versions (1.2.0-beta.0) are published under the npm dist-tag "next" and
+# marked as pre-releases on GitHub; everything else becomes "latest".
+#
+# Authenticates with the NPM_TOKEN repository secret: an npm access token that can publish
+# this package (with "bypass 2FA" if your account requires 2FA for publishing).
+# Provenance links each published version to the run that built it.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - prepatch
+          - preminor
+          - premajor
+          - prerelease
+      preid:
+        description: Pre-release id, for pre* bumps (1.2.0-beta.0)
+        type: string
+        default: beta
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -19,14 +46,20 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  publish:
+  release:
     needs: ci
     runs-on: ubuntu-latest
     environment: npm
     permissions:
-      contents: read
-      id-token: write # needed for --provenance
+      contents: write # push the version commit and tag, create the GitHub Release
+      id-token: write # npm --provenance
     steps:
+      - name: Manual releases run from main
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow from main (got ${GITHUB_REF})"
+          exit 1
+
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
@@ -35,17 +68,78 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org
 
-      - name: Tag matches package.json version
+      - name: Bump version, commit and tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BUMP: ${{ inputs.bump }}
+          PREID: ${{ inputs.preid }}
         run: |
-          version="v$(node -p 'require("./package.json").version')"
-          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ "$BUMP" == pre* ]]; then
+            npm version "$BUMP" --preid "$PREID" -m "Release v%s"
+          else
+            npm version "$BUMP" -m "Release v%s"
+          fi
+          tag="v$(node -p 'require("./package.json").version')"
+          # Pushes made with GITHUB_TOKEN don't trigger workflows, so this tag won't
+          # start a second release run.
+          git push origin HEAD:main "$tag"
+
+      - name: Resolve version
+        id: version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          tag="v$version"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$tag" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $version"
             exit 1
           fi
+          if [[ "$version" == *-* ]]; then prerelease=true; dist_tag=next; else prerelease=false; dist_tag=latest; fi
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "prerelease=$prerelease"
+            echo "dist_tag=$dist_tag"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag (npm dist-tag: $dist_tag)" >> "$GITHUB_STEP_SUMMARY"
 
       - run: npm ci
 
+      # Skipped if this version is already on npm, so a failed run can be re-run safely.
       # prepublishOnly runs the checks, regenerates the JSON Schema and builds.
-      - run: npm publish --provenance
+      - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DIST_TAG: ${{ steps.version.outputs.dist_tag }}
+        run: |
+          name="$(node -p 'require("./package.json").name')"
+          if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+            echo "$name@$VERSION is already on npm; skipping publish."
+            npm run build
+          else
+            npm publish --provenance --tag "$DIST_TAG"
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; skipping."
+            exit 0
+          fi
+          name="$(node -p 'require("./package.json").name')"
+          tarball="$(npm pack --ignore-scripts --silent)"
+          flags=()
+          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+          gh release create "$TAG" "$tarball" \
+            --verify-tag \
+            --title "$TAG" \
+            --generate-notes \
+            --notes "📦 [\`$name@$VERSION\` on npm](https://www.npmjs.com/package/$name/v/$VERSION)" \
+            "${flags[@]}"
