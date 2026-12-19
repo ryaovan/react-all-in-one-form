@@ -55,6 +55,7 @@ export function useFormFlow(config: FormConfig, options: UseFormFlowOptions = {}
     next: manager.next,
     back: manager.back,
     goToStep: manager.goToStep,
+    canGoToStep: manager.canGoToStep,
     fastForward: manager.fastForward,
     saveDraft: manager.saveDraft,
     reset: manager.reset,

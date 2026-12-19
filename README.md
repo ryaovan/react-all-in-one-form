@@ -30,6 +30,7 @@ An opinionated, all-in-one toolkit for building and rendering multi-step React f
 |                  | `inputProps`          | Value, change handling, masking and accessibility attributes in one spread                                      |
 |                  | `FlowForm`            | Enter advances, a failed Next focuses the first invalid field, step changes move focus and are announced        |
 |                  | Review steps          | Every answer with a display value, plus `goToStep` for Edit links                                               |
+|                  | Section navigation    | `useFlowSections` for steppers and "Jump to section" menus, with completion and locked steps                    |
 |                  | Submitting            | Async `onSubmit` with status and error state; TanStack Query's `mutateAsync` drops straight in                  |
 |                  | Without React         | `FlowManager` is framework-agnostic                                                                             |
 | **Drafts**       | Saving                | `useSaveDraft` for a "Save draft" button, or `onDraftChange` to autosave; drafts are plain JSON                 |
@@ -167,18 +168,19 @@ Only register the types your configs use: a missing one throws an error naming t
 
 ### Hooks
 
-| Hook                       | Returns                                                                                                                             |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `useFlowStep()`            | `step`, `number` (1-based), `path` / `pathIndex` (progress), `isFirstStep`, `isLastStep`, `isReview`                                |
-| `useFlowFields()`          | The current step's visible fields                                                                                                   |
-| `useFlowField(id)`         | One field's `field`, `value`, `error`, `visible`, `setValue`, `validate`                                                            |
-| `useFlowNavigation()`      | `next`, `back`, `goToStep`, `fastForward`, `saveDraft`, `reset`, `canGoBack`, `isLastStep`, `status`, `isSubmitting`, `submitError` |
-| `useSaveDraft(onSave)`     | `save`, `isSaving`, `isDirty`, `lastSavedAt`, `error`, for a "Save draft" button ([Drafts](#drafts-and-resuming))                   |
-| `useFlowAnswers()`         | All answers so far                                                                                                                  |
-| `useFlowErrors()`          | Errors on the current step                                                                                                          |
-| `useFlowReview()`          | Answered fields grouped by step, for a `type: "review"` step (each with a `displayValue`)                                           |
-| `useFlowSelector(fn)`      | Any slice of state; re-renders only when that slice changes                                                                         |
-| `useFlowManagerInstance()` | The `FlowManager`, for imperative calls (`setAnswers`, `getSubmission`, …)                                                          |
+| Hook                       | Returns                                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useFlowStep()`            | `step`, `number` (1-based), `path` / `pathIndex` (progress), `isFirstStep`, `isLastStep`, `isReview`                                                                            |
+| `useFlowFields()`          | The current step's visible fields                                                                                                                                               |
+| `useFlowField(id)`         | One field's `field`, `value`, `error`, `visible`, `setValue`, `validate`                                                                                                        |
+| `useFlowNavigation()`      | `next`, `back`, `goToStep`, `canGoToStep`, `fastForward`, `saveDraft`, `reset`, `canGoBack`, `isLastStep`, `status`, `isSubmitting`, `submitError`                              |
+| `useFlowSections()`        | `sections` (the route, each with `number`, `title`, `isCurrent`, `isComplete`, `isReachable`), `current`, `goTo`, for a section nav ([Section navigation](#section-navigation)) |
+| `useSaveDraft(onSave)`     | `save`, `isSaving`, `isDirty`, `lastSavedAt`, `error`, for a "Save draft" button ([Drafts](#drafts-and-resuming))                                                               |
+| `useFlowAnswers()`         | All answers so far                                                                                                                                                              |
+| `useFlowErrors()`          | Errors on the current step                                                                                                                                                      |
+| `useFlowReview()`          | Answered fields grouped by step, for a `type: "review"` step (each with a `displayValue`)                                                                                       |
+| `useFlowSelector(fn)`      | Any slice of state; re-renders only when that slice changes                                                                                                                     |
+| `useFlowManagerInstance()` | The `FlowManager`, for imperative calls (`setAnswers`, `getSubmission`, …)                                                                                                      |
 
 ### Components
 
@@ -259,6 +261,33 @@ Steps are a **flat list**. Order in the array doesn't matter for flow — each s
 - `"$submit"` — submit the form.
 
 Steps only move forward: a `next` that could lead back to an earlier step is a config error. To revisit a step, users go Back or use `goToStep` (e.g. Edit buttons on a review step).
+
+### Section navigation
+
+`useFlowSections()` drives a stepper, sidebar or "Jump to section" select. It lists the steps the current answers lead through, each with whether it's complete and whether it can be jumped to:
+
+```tsx
+function SectionNav() {
+  const { sections, goTo } = useFlowSections();
+  return (
+    <nav aria-label="Form sections">
+      {sections.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          disabled={!s.isReachable}
+          aria-current={s.isCurrent ? "step" : undefined}
+          onClick={() => goTo(s.id)}
+        >
+          {s.number}. {s.title} {s.isComplete && "✓"}
+        </button>
+      ))}
+    </nav>
+  );
+}
+```
+
+`goTo` goes back to any visited step, or forward up to the first incomplete one, so the nav can't be used to skip required fields. Forward jumps rebuild the history along the route, so Back still works. Steps after a branching question that isn't answered yet aren't listed until it is. The same data is available without React as `getSections(config, answers, history)`.
 
 ### Conditions
 

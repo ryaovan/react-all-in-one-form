@@ -16,7 +16,15 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { Answers, FieldErrors, FlowDraft, ResumePoint, ReviewItem } from "../engine";
+import {
+  getSections,
+  type Answers,
+  type FieldErrors,
+  type FlowDraft,
+  type FlowSection,
+  type ResumePoint,
+  type ReviewItem,
+} from "../engine";
 import type { FlowManager, FlowSnapshot, SubmitStatus } from "../manager";
 import type { Field, FieldType, FormConfig, Step } from "../schema";
 import { useFlowManager, type UseFormFlowOptions } from "./useFormFlow";
@@ -307,10 +315,44 @@ export function useFlowReview(): ReviewItem[] {
   return useFlowSelector((s) => s.review);
 }
 
+export interface FlowSections {
+  /** The steps the answers lead through, with completion and reachability. */
+  sections: FlowSection[];
+  /** The current section. */
+  current: FlowSection | undefined;
+  /** Jump to a reachable section (see FlowManager.goToStep). */
+  goTo: (stepId: string) => void;
+}
+
+/**
+ * For a section nav, stepper or "Jump to section" select: every step on the route the
+ * answers take, whether it's complete, and whether it can be jumped to. Forward jumps
+ * are allowed only up to the first incomplete step.
+ *
+ *   const { sections, goTo } = useFlowSections();
+ *   sections.map((s) => (
+ *     <button key={s.id} disabled={!s.isReachable} onClick={() => goTo(s.id)}>
+ *       {s.number}. {s.title} {s.isComplete && "✓"}
+ *     </button>
+ *   ));
+ */
+export function useFlowSections(): FlowSections {
+  const manager = useFlowManagerInstance();
+  const config = useFlowSelector((s) => s.config);
+  const answers = useFlowSelector((s) => s.answers);
+  const history = useFlowSelector((s) => s.history);
+  return useMemo(() => {
+    const sections = getSections(config, answers, history);
+    return { sections, current: sections.find((s) => s.isCurrent), goTo: manager.goToStep };
+  }, [manager, config, answers, history]);
+}
+
 export interface FlowNavigation {
   next: () => Promise<boolean>;
   back: () => void;
   goToStep: (stepId: string) => void;
+  /** Whether `goToStep(stepId)` would succeed. */
+  canGoToStep: (stepId: string) => boolean;
   /** Jump to where the answers run out (see FlowManager.fastForward). */
   fastForward: () => ResumePoint;
   /** The flow so far as a JSON-safe draft (see FlowManager.saveDraft). */
@@ -409,6 +451,7 @@ function actions(manager: FlowManager) {
     next: manager.next,
     back: manager.back,
     goToStep: manager.goToStep,
+    canGoToStep: manager.canGoToStep,
     fastForward: manager.fastForward,
     saveDraft: manager.saveDraft,
     reset: manager.reset,

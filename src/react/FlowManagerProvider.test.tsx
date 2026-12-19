@@ -13,6 +13,7 @@ import {
   useFlowNavigation,
   useFlowReview,
   useSaveDraft,
+  useFlowSections,
   useFlowStep,
   type FieldComponentProps,
   type FieldOfType,
@@ -457,6 +458,50 @@ describe("drafts", () => {
     await click("Save draft");
     expect(screen.getByRole("alert").textContent).toBe("offline");
     expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
+  });
+});
+
+describe("useFlowSections", () => {
+  function SectionNav() {
+    const { sections, current, goTo } = useFlowSections();
+    return (
+      <nav>
+        <p data-testid="current">{current?.title}</p>
+        {sections.map((s) => (
+          <button key={s.id} type="button" disabled={!s.isReachable} onClick={() => goTo(s.id)}>
+            {s.number}. {s.title}
+            {s.isComplete ? " ✓" : ""}
+          </button>
+        ))}
+      </nav>
+    );
+  }
+
+  it("lists the route and jumps forward and back", async () => {
+    render(
+      <FlowManagerProvider
+        config={config}
+        components={components}
+        initialAnswers={{ fullName: "Ada", email: "ada@example.com", age: 30, petType: "cat" }}
+      >
+        <SectionNav />
+      </FlowManagerProvider>,
+    );
+    const names = () => screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names()).toEqual([
+      "1. About you ✓",
+      "2. Which pet? ✓",
+      "3. Cat preferences",
+      "4. Your home",
+      "5. Review and submit",
+    ]);
+    expect(screen.getByTestId("current").textContent).toBe("About you");
+    expect(screen.getByRole("button", { name: "4. Your home" })).toHaveProperty("disabled", true);
+
+    await click("3. Cat preferences");
+    expect(screen.getByTestId("current").textContent).toBe("Cat preferences");
+    await click("1. About you ✓");
+    expect(screen.getByTestId("current").textContent).toBe("About you");
   });
 });
 

@@ -206,6 +206,55 @@ export function findResumePoint(config: FormConfig, answers: Answers): ResumePoi
   }
 }
 
+/** One step on the path the answers lead through, for section navs and steppers. */
+export interface FlowSection {
+  id: string;
+  title: string;
+  /** 1-based position on the path. */
+  number: number;
+  step: Step;
+  /** The step the user is on. */
+  isCurrent: boolean;
+  /** In the Back history. */
+  isVisited: boolean;
+  /** Its answers validate (and so do every earlier step's). */
+  isComplete: boolean;
+  /** `goToStep` can land here: visited, or every step before it validates. */
+  isReachable: boolean;
+}
+
+/**
+ * The steps the answers lead through, from `start`, each with whether it's complete
+ * and whether it can be jumped to. Steps past the first incomplete one aren't
+ * reachable, so a section nav can't be used to skip required fields. Steps whose
+ * route isn't decided yet (e.g. before a branching answer) aren't listed.
+ */
+export function getSections(
+  config: FormConfig,
+  answers: Answers,
+  history: readonly string[],
+): FlowSection[] {
+  const current = history[history.length - 1];
+  const resume = findResumePoint(config, answers);
+  const complete = new Set(
+    resume.reason === "invalid" ? resume.history.slice(0, -1) : resume.history,
+  );
+  return resolveFlow(config, answers).path.map((id, i) => {
+    const step = getStep(config, id);
+    const isVisited = history.includes(id);
+    return {
+      id,
+      title: step.title,
+      number: i + 1,
+      step,
+      isCurrent: id === current,
+      isVisited,
+      isComplete: complete.has(id),
+      isReachable: isVisited || resume.history.includes(id),
+    };
+  });
+}
+
 /** Starting answers: every field's `defaultValue`, overridden by `initial`. */
 export function getInitialAnswers(config: FormConfig, initial: Answers = {}): Answers {
   const answers: Answers = {};

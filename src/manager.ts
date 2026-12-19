@@ -196,13 +196,33 @@ export class FlowManager {
     if (history.length > 1) this.update({ errors: {}, history: history.slice(0, -1) });
   };
 
-  /** Jump back to a step already visited (e.g. "Edit" links on a review step). */
+  /**
+   * Jump to a step: back to one already visited (e.g. "Edit" links on a review step),
+   * or forward to one whose earlier steps all validate (e.g. a section nav). Going
+   * forward rebuilds the history along the route the answers take, so Back still works.
+   * Throws for a step that can't be reached yet; check with `canGoToStep`.
+   */
   goToStep = (stepId: string) => {
     const { history } = this.snapshot;
     const i = history.lastIndexOf(stepId);
-    if (i < 0) throw new Error(`Can only go to a visited step; "${stepId}" hasn't been visited`);
-    if (i < history.length - 1) this.update({ errors: {}, history: history.slice(0, i + 1) });
+    if (i >= 0) {
+      if (i < history.length - 1) this.update({ errors: {}, history: history.slice(0, i + 1) });
+      return;
+    }
+    const route = findResumePoint(this.config, this.snapshot.answers).history;
+    const j = route.indexOf(stepId);
+    if (j < 0) {
+      throw new Error(
+        `Can't go to "${stepId}": it hasn't been visited and the steps before it aren't complete`,
+      );
+    }
+    this.update({ errors: {}, history: route.slice(0, j + 1) });
   };
+
+  /** Whether `goToStep(stepId)` would succeed. */
+  canGoToStep = (stepId: string): boolean =>
+    this.snapshot.history.includes(stepId) ||
+    findResumePoint(this.config, this.snapshot.answers).history.includes(stepId);
 
   /**
    * Jump to where the answers run out, e.g. to resume a saved draft: the first step

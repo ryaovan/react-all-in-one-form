@@ -5,6 +5,7 @@ import {
   createDraft,
   defineForm,
   findResumePoint,
+  getSections,
   evaluateCondition,
   fileMatchesAccept,
   formConfigSchema,
@@ -501,5 +502,33 @@ describe("createDraft", () => {
     expect(draft.answers).toEqual(dogRenter);
     expect(JSON.parse(JSON.stringify(draft))).toEqual(draft);
     expect(Number.isNaN(Date.parse(draft.savedAt))).toBe(false);
+  });
+});
+
+describe("getSections", () => {
+  const brief = (sections: ReturnType<typeof getSections>) =>
+    sections.map((s) => [s.id, s.isComplete, s.isReachable, s.isCurrent]);
+
+  it("lists only the decided route on a blank form", () => {
+    expect(brief(getSections(config, {}, ["about-you"]))).toEqual([
+      ["about-you", false, true, true],
+      ["pet-choice", false, false, false],
+    ]);
+  });
+
+  it("marks complete steps and stops reachability at the first gap", () => {
+    const answers = { ...dogRenter, housingType: undefined };
+    const sections = getSections(config, answers, ["about-you", "pet-choice"]);
+    expect(brief(sections)).toEqual([
+      ["about-you", true, true, false],
+      ["pet-choice", true, true, true],
+      ["dog-details", true, true, false],
+      ["home", false, true, false], // the first gap: reachable, not complete
+      // Still on the route (ownership: "rent"), but locked until home is done.
+      ["landlord", false, false, false],
+      ["review", false, false, false],
+    ]);
+    expect(sections.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(sections[2]!.isVisited).toBe(false);
   });
 });

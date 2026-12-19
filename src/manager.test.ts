@@ -99,6 +99,21 @@ describe("FlowManager", () => {
     expect(() => m.goToStep("landlord")).toThrow(/hasn't been visited/);
   });
 
+  it("goToStep jumps forward up to the first incomplete step", () => {
+    const m = new FlowManager(config, {
+      initialAnswers: { ...aboutYou, petType: "dog", dogSize: "small", dailyWalkMinutes: 30 },
+    });
+    expect(m.canGoToStep("home")).toBe(true);
+    expect(m.canGoToStep("review")).toBe(false); // home isn't answered yet
+    m.goToStep("dog-details");
+    expect(m.getSnapshot().history).toEqual(["about-you", "pet-choice", "dog-details"]);
+    m.goToStep("home");
+    expect(m.getSnapshot().step.id).toBe("home");
+    m.back();
+    expect(m.getSnapshot().step.id).toBe("dog-details");
+    expect(() => m.goToStep("review")).toThrow(/aren't complete/);
+  });
+
   it("submits cleaned answers and tracks status", async () => {
     let resolve!: () => void;
     const onSubmit = vi.fn((_answers: Answers) => new Promise<void>((r) => (resolve = r)));
