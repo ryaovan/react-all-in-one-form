@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler } from "react";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import example from "../../examples/pet-adoption.json";
-import { parseFormConfig } from "../schema";
+import { defineForm, parseFormConfig } from "../schema";
 import {
   FlowField,
   FlowFields,
@@ -244,7 +244,7 @@ describe("FlowManagerProvider", () => {
     fireEvent.click(screen.getByLabelText("I confirm the information above is accurate"));
     await click("Submit");
 
-    expect(screen.getByRole("status").textContent).toBe("success");
+    expect(document.querySelector("output")?.textContent).toBe("success");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         petType: "dog",
@@ -328,6 +328,66 @@ describe("FlowManagerProvider", () => {
     ).toThrow(/No component registered for field type "email"/);
     expect(() => render(<StepTitle />)).toThrow(/inside <FlowManagerProvider>/);
     spy.mockRestore();
+  });
+});
+
+describe("FlowForm accessibility", () => {
+  const twoSteps = defineForm({
+    id: "two",
+    version: 1,
+    title: "Two",
+    start: "a",
+    steps: [
+      {
+        id: "a",
+        title: "Name",
+        fields: [
+          { id: "nickname", type: "text", label: "Nickname" },
+          { id: "name", type: "text", label: "Name", required: true },
+        ],
+        next: "b",
+      },
+      {
+        id: "b",
+        title: "City",
+        fields: [{ id: "city", type: "text", label: "City" }],
+        next: "$submit",
+      },
+    ],
+  });
+  const renderForm = (manageFocus?: boolean) =>
+    render(
+      <FlowManagerProvider config={twoSteps} components={components}>
+        <FlowForm manageFocus={manageFocus}>
+          <FlowFields />
+          <Nav />
+        </FlowForm>
+      </FlowManagerProvider>,
+    );
+
+  it("focuses the first invalid field, then each new step's first field, and announces steps", async () => {
+    renderForm();
+    const status = () => document.querySelector("[aria-live]")?.textContent;
+    expect(status()).toBe(""); // nothing announced on first render
+
+    await click("Next");
+    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+
+    type("Name", "Ada");
+    await click("Next");
+    expect(document.activeElement).toBe(screen.getByLabelText("City"));
+    expect(status()).toBe("Step 2: City");
+
+    await click("Back");
+    expect(document.activeElement).toBe(screen.getByLabelText("Nickname"));
+    expect(status()).toBe("Step 1: Name");
+  });
+
+  it("can be turned off", async () => {
+    renderForm(false);
+    await click("Next");
+    expect(document.activeElement).toBe(document.body);
+    expect(document.querySelector("[aria-live]")).toBeNull();
   });
 });
 

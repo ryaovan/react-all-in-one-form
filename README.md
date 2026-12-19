@@ -153,7 +153,7 @@ Only register the types your configs use: a missing one throws an error naming t
 
 ### Components
 
-- `<FlowForm>`: a `<form>` whose submit (Enter or a submit button) runs `next()`. With no children it renders `<FlowFields />`.
+- `<FlowForm>`: a `<form>` whose submit (Enter or a submit button) runs `next()`. With no children it renders `<FlowFields />`. It handles focus for keyboard and screen reader users: a failed Next focuses the first invalid field, and a new step focuses its first field and announces "Step N: Title". Pass `manageFocus={false}` to do it yourself.
 - `<FlowFields />`: the current step's visible fields.
 - `<FlowField id="…" />`: one field, for hand-placed layouts. Renders nothing when the field is hidden or on another step.
 

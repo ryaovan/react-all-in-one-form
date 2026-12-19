@@ -2,9 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useMemo,
+  useRef,
+  useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ChangeEvent,
   type ComponentType,
   type FormEvent,
@@ -439,21 +443,84 @@ export function FlowField({ id }: { id: string }) {
 export interface FlowFormProps extends Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> {
   /** Defaults to `<FlowFields />`. */
   children?: ReactNode;
+  /**
+   * Accessibility defaults (on unless `false`): when a step fails validation, focus its
+   * first invalid field; when the step changes, focus the new step's first field and
+   * announce "Step N: Title" to screen readers.
+   */
+  manageFocus?: boolean;
 }
 
 /** A `<form>` whose submit (Enter, or a `type="submit"` button) runs `next()`. */
-export function FlowForm({ children, noValidate = true, ...rest }: FlowFormProps) {
+export function FlowForm({
+  children,
+  noValidate = true,
+  manageFocus = true,
+  ...rest
+}: FlowFormProps) {
   const manager = useFlowManagerInstance();
+  const { idPrefix } = useFlowContext();
+  const { step, number } = useFlowStep();
+  const form = useRef<HTMLFormElement>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  const focusField = (fieldId: string | undefined) => {
+    if (!fieldId || !form.current) return;
+    const el = form.current.ownerDocument.getElementById(`${idPrefix}-${fieldId}`);
+    if (!el || !form.current.contains(el)) return;
+    el.focus();
+    // Group controls (e.g. a radio group) may put the id on a non-focusable wrapper.
+    if (el.ownerDocument.activeElement !== el) {
+      el.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    }
+  };
+
+  // Move focus and announce when the step changes (not on first render).
+  const shownStep = useRef(step.id);
+  useEffect(() => {
+    if (!manageFocus || shownStep.current === step.id) return;
+    shownStep.current = step.id;
+    setAnnouncement(`Step ${number}: ${step.title}`);
+    focusField(manager.getSnapshot().fields[0]?.id);
+    // focusField only reads refs and the manager; re-run on step changes alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manageFocus, step.id, number, step.title, manager]);
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    void manager.next();
+    void manager.next().then((advanced) => {
+      if (advanced || !manageFocus) return;
+      const { fields, errors } = manager.getSnapshot();
+      focusField(fields.find((f) => errors[f.id])?.id);
+    });
   };
+
   return (
-    <form {...rest} noValidate={noValidate} onSubmit={onSubmit}>
+    <form {...rest} ref={form} noValidate={noValidate} onSubmit={onSubmit}>
       {children ?? <FlowFields />}
+      {manageFocus && (
+        <div role="status" aria-live="polite" style={visuallyHidden}>
+          {announcement}
+        </div>
+      )}
     </form>
   );
 }
+
+const FOCUSABLE =
+  'input:not([type="hidden"]):not([disabled]), select, textarea, button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const visuallyHidden: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
 
 const fileKey = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
 
