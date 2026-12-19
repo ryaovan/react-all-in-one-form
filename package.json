@@ -1,6 +1,6 @@
 {
   "name": "react-all-in-one-form",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Opinionated React + TypeScript form engine driven by a JSON config.",
   "license": "MIT",
   "author": "ryaovan",
