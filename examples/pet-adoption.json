@@ -1,4 +1,5 @@
 {
+  "$schema": "../form-config.schema.json",
   "id": "pet-adoption",
   "version": 1,
   "title": "Pet Adoption Application",
@@ -176,7 +177,8 @@
           "id": "landlordPhone",
           "type": "tel",
           "label": "Landlord phone",
-          "required": true
+          "required": true,
+          "mask": "(999) 999-9999"
         },
         {
           "id": "petsAllowed",
