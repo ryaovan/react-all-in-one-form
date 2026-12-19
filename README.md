@@ -35,6 +35,7 @@ import {
   FlowManagerProvider,
   defineFieldComponents,
   parseFormConfig,
+  toFormData,
   useFlowNavigation,
   useFlowStep,
   type FieldComponentProps,
@@ -69,11 +70,15 @@ const components = defineFieldComponents({
   select: Select,
   radio: RadioGroup,
   checkbox: Checkbox,
+  file: FileInput, // see File uploads below
 });
 
 // 2. The flow: the provider owns state; components read it with hooks.
 function PetAdoptionForm() {
-  const submit = useMutation({ mutationFn: (answers) => api.post("/applications", answers) });
+  // toFormData because this form has file fields; plain JSON is fine otherwise.
+  const submit = useMutation({
+    mutationFn: (answers) => api.post("/applications", toFormData(answers)),
+  });
   return (
     <FlowManagerProvider config={config} components={components} onSubmit={submit.mutateAsync}>
       <FlowForm>
@@ -258,7 +263,45 @@ A `file` field's answer is a `File[]`. The engine validates `required`, `accept`
 />
 ```
 
-Each file is appended under its field id; other answers are stringified. `formatFileSize` and `fileMatchesAccept` are exported for your upload UI.
+Each file is appended under its field id; other answers are stringified.
+
+Register a component for `file` like any other type. Its `inputProps` go on a native `<input type="file">` (with `accept`, `multiple` and a11y set from the config). A file input can't show a controlled value, so render the chosen files from `value`:
+
+```tsx
+function FileInput({
+  field,
+  value = [],
+  onChange,
+  inputProps,
+  error,
+}: FieldComponentProps<FieldOfType<"file">>) {
+  return (
+    <div>
+      <label htmlFor={inputProps.id}>{field.label}</label>
+      <input {...inputProps} />
+      <ul>
+        {value.map((file) => (
+          <li key={file.name}>
+            {file.name} ({formatFileSize(file.size)})
+            <button
+              type="button"
+              onClick={() => onChange(value.filter((f) => f !== file))}
+              aria-label={`Remove ${file.name}`}
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p>{error}</p>}
+    </div>
+  );
+}
+
+defineFieldComponents({ /* …, */ file: FileInput });
+```
+
+With `multiple`, each pick is added to the list (duplicates skipped); otherwise it replaces the file. `formatFileSize` and `fileMatchesAccept` are exported for building your upload UI. The playground's [`FileUpload`](playground/components.tsx) adds drag-and-drop.
 
 ## Input masks
 
