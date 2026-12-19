@@ -12,6 +12,7 @@ import {
   useFlowField,
   useFlowNavigation,
   useFlowReview,
+  useSaveDraft,
   useFlowStep,
   type FieldComponentProps,
   type FieldOfType,
@@ -388,6 +389,74 @@ describe("FlowForm accessibility", () => {
     await click("Next");
     expect(document.activeElement).toBe(document.body);
     expect(document.querySelector("[aria-live]")).toBeNull();
+  });
+});
+
+describe("drafts", () => {
+  function SaveButton({ onSave }: { onSave: (d: unknown) => unknown }) {
+    const { save, isSaving, isDirty, lastSavedAt, error } = useSaveDraft(onSave);
+    return (
+      <>
+        <button type="button" onClick={() => void save()} disabled={isSaving || !isDirty}>
+          {isSaving ? "Saving…" : isDirty ? "Save draft" : "Saved"}
+        </button>
+        <p data-testid="saved">{lastSavedAt ? "has saved" : "never saved"}</p>
+        {error instanceof Error ? <p role="alert">{error.message}</p> : null}
+      </>
+    );
+  }
+
+  it("resumes a draft on the step where its answers run out", () => {
+    const draft = {
+      formId: "pet-adoption",
+      version: 1,
+      stepId: "dog-details",
+      answers: { fullName: "Ada", email: "ada@example.com", age: 30, petType: "cat" },
+      omittedFields: [],
+      savedAt: new Date().toISOString(),
+    };
+    render(
+      <FlowManagerProvider config={config} components={components} draft={draft}>
+        <StepTitle />
+        <FlowFields />
+      </FlowManagerProvider>,
+    );
+    expect(heading()).toBe("3. Cat preferences"); // the answers lead to the cat branch now
+    expect(screen.queryByText("Required")).toBeNull();
+  });
+
+  it("useSaveDraft saves the provider's state from a separate button", async () => {
+    let finish!: () => void;
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    render(
+      <FlowManagerProvider config={config} components={components}>
+        <FlowFields />
+        <SaveButton onSave={onSave} />
+      </FlowManagerProvider>,
+    );
+    type("Full name", "Ada");
+    await click("Save draft");
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeTruthy();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        formId: "pet-adoption",
+        stepId: "about-you",
+        answers: expect.objectContaining({ fullName: "Ada" }),
+      }),
+    );
+    await act(() => {
+      finish();
+      return Promise.resolve();
+    });
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
+    expect(screen.getByTestId("saved").textContent).toBe("has saved");
+
+    // Editing makes it dirty again; a failing save surfaces the error.
+    type("Full name", "Ada L");
+    onSave.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+    await click("Save draft");
+    expect(screen.getByRole("alert").textContent).toBe("offline");
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
   });
 });
 

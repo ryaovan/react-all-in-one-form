@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import example from "../examples/pet-adoption.json";
 import {
   buildFieldSchema,
+  createDraft,
+  defineForm,
+  findResumePoint,
   evaluateCondition,
   fileMatchesAccept,
   formConfigSchema,
@@ -417,5 +420,86 @@ describe("file fields", () => {
       "back.jpg",
     ]);
     expect((data.get("leaseDocument") as File).name).toBe("lease.pdf");
+  });
+});
+
+describe("findResumePoint", () => {
+  const lease = [new File(["%PDF"], "lease.pdf", { type: "application/pdf" })];
+
+  it("stops at the first step whose answers are missing or invalid", () => {
+    expect(findResumePoint(config, {})).toEqual({
+      stepId: "about-you",
+      history: ["about-you"],
+      reason: "invalid",
+    });
+    // Invalid, not just missing: a bad email keeps the user on step 1.
+    expect(findResumePoint(config, { ...dogRenter, email: "nope" }).stepId).toBe("about-you");
+    expect(findResumePoint(config, { fullName: "Ada", email: "a@b.co", age: 30 })).toEqual({
+      stepId: "pet-choice",
+      history: ["about-you", "pet-choice"],
+      reason: "invalid",
+    });
+  });
+
+  it("follows the branch the answers choose and stops where they run out", () => {
+    const { leaseDocument: _, ...withoutLease } = { ...dogRenter, leaseDocument: lease };
+    expect(findResumePoint(config, withoutLease)).toEqual({
+      stepId: "landlord",
+      history: ["about-you", "pet-choice", "dog-details", "home", "landlord"],
+      reason: "invalid",
+    });
+  });
+
+  it("lands on the last step before submit when everything validates", () => {
+    expect(findResumePoint(config, { ...dogRenter, leaseDocument: lease })).toEqual({
+      stepId: "review",
+      history: ["about-you", "pet-choice", "dog-details", "home", "landlord", "review"],
+      reason: "complete",
+    });
+    // The review step's own required checkbox still counts.
+    const unconfirmed = { ...dogRenter, leaseDocument: lease, agreeToTerms: false };
+    expect(findResumePoint(config, unconfirmed)).toMatchObject({
+      stepId: "review",
+      reason: "invalid",
+    });
+  });
+
+  it("stops where no next rule matches yet", () => {
+    const form = defineForm({
+      id: "x",
+      version: 1,
+      title: "X",
+      start: "a",
+      steps: [
+        {
+          id: "a",
+          title: "A",
+          fields: [{ id: "f", type: "text", label: "F" }],
+          next: [{ if: { field: "f", equals: "go" }, goTo: "b" }],
+        },
+        { id: "b", title: "B", next: "$submit" },
+      ],
+    });
+    expect(findResumePoint(form, {})).toMatchObject({ stepId: "a", reason: "undecided" });
+    expect(findResumePoint(form, { f: "go" })).toMatchObject({ stepId: "b", reason: "complete" });
+  });
+});
+
+describe("createDraft", () => {
+  it("keeps JSON-safe answers and lists the file fields it drops", () => {
+    const draft = createDraft(
+      config,
+      { ...dogRenter, leaseDocument: [new File(["x"], "lease.pdf")], nickname: undefined },
+      "landlord",
+    );
+    expect(draft).toMatchObject({
+      formId: "pet-adoption",
+      version: config.version,
+      stepId: "landlord",
+      omittedFields: ["leaseDocument"],
+    });
+    expect(draft.answers).toEqual(dogRenter);
+    expect(JSON.parse(JSON.stringify(draft))).toEqual(draft);
+    expect(Number.isNaN(Date.parse(draft.savedAt))).toBe(false);
   });
 });

@@ -136,4 +136,82 @@ describe("FlowManager", () => {
     expect(m.getSnapshot().history).toEqual(["about-you"]);
     expect(m.getSnapshot().answers.fullName).toBeUndefined();
   });
+
+  describe("drafts", () => {
+    const lease = [new File(["%PDF"], "lease.pdf", { type: "application/pdf" })];
+    const dogAnswers = {
+      ...aboutYou,
+      petType: "dog",
+      dogSize: "small",
+      dailyWalkMinutes: 30,
+    };
+
+    it("fastForward jumps to where the answers run out, with a working Back", () => {
+      const m = new FlowManager(config, { initialAnswers: dogAnswers });
+      expect(m.getSnapshot().step.id).toBe("about-you");
+      expect(m.fastForward()).toMatchObject({ stepId: "home", reason: "invalid" });
+      const s = m.getSnapshot();
+      expect(s.step.id).toBe("home");
+      expect(s.history).toEqual(["about-you", "pet-choice", "dog-details", "home"]);
+      expect(s.errors).toEqual({}); // resuming doesn't light up "Required"
+      m.back();
+      expect(m.getSnapshot().step.id).toBe("dog-details");
+    });
+
+    it("the fastForward option opens on the resume step", () => {
+      const m = new FlowManager(config, { initialAnswers: dogAnswers, fastForward: true });
+      expect(m.getSnapshot().step.id).toBe("home");
+    });
+
+    it("saveDraft round-trips through JSON and resumes with the draft option", () => {
+      const m = new FlowManager(config, {
+        initialAnswers: { ...dogAnswers, leaseDocument: lease },
+      });
+      m.fastForward();
+      const draft = JSON.parse(JSON.stringify(m.saveDraft())) as ReturnType<
+        FlowManager["saveDraft"]
+      >;
+      expect(draft).toMatchObject({ formId: "pet-adoption", stepId: "home" });
+      expect(draft.omittedFields).toEqual(["leaseDocument"]);
+
+      const resumed = new FlowManager(config, { draft });
+      expect(resumed.getSnapshot().step.id).toBe("home");
+      expect(resumed.getSnapshot().answers).toMatchObject(dogAnswers);
+    });
+
+    it("ignores a draft saved from a different form", () => {
+      const draft = { ...new FlowManager(config, { initialAnswers: dogAnswers }).saveDraft() };
+      const m = new FlowManager(config, { draft: { ...draft, formId: "something-else" } });
+      expect(m.getSnapshot().step.id).toBe("about-you");
+      expect(m.getSnapshot().answers.petType).toBeUndefined();
+    });
+
+    it("onDraftChange autosaves on answer and step changes, but not on creation or after submit", async () => {
+      const onDraftChange = vi.fn();
+      const m = new FlowManager(config, {
+        initialAnswers: dogAnswers,
+        fastForward: true,
+        onDraftChange,
+        onSubmit: vi.fn(),
+      });
+      expect(onDraftChange).not.toHaveBeenCalled();
+
+      m.setAnswer("housingType", "apartment");
+      expect(onDraftChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          stepId: "home",
+          answers: expect.objectContaining({ housingType: "apartment" }),
+        }),
+      );
+      m.setAnswer("ownership", "own");
+      await m.next();
+      expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ stepId: "review" }));
+
+      m.setAnswer("agreeToTerms", true);
+      const calls = onDraftChange.mock.calls.length;
+      await m.next();
+      expect(m.getSnapshot().status).toBe("success");
+      expect(onDraftChange).toHaveBeenCalledTimes(calls);
+    });
+  });
 });

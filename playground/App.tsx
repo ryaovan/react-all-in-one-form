@@ -5,6 +5,7 @@ import {
   Loader2,
   Pencil,
   RotateCcw,
+  Save,
   Send,
   TriangleAlert,
 } from "lucide-react";
@@ -19,6 +20,8 @@ import {
   useFlowAnswers,
   useFlowManagerInstance,
   useFlowNavigation,
+  useSaveDraft,
+  type FlowDraft,
   useFlowReview,
   useFlowSelector,
   useFlowStep,
@@ -59,6 +62,16 @@ function parseConfig(json: string): { config?: FormConfig; problems: string[] } 
         problems: result.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`),
       };
 }
+
+// Drafts live in localStorage for the demo; in an app this would be your API.
+const draftKey = (formId: string) => `react-all-in-one-form:draft:${formId}`;
+const loadDraft = (formId: string): FlowDraft | null => {
+  try {
+    return JSON.parse(localStorage.getItem(draftKey(formId)) ?? "null") as FlowDraft | null;
+  } catch {
+    return null;
+  }
+};
 
 const layouts = [
   { value: "TB", label: "Top → bottom" },
@@ -117,8 +130,11 @@ export function App() {
       <FlowManagerProvider
         config={config}
         components={components}
+        // Resumes on the step where the saved answers run out.
+        draft={loadDraft(config.id)}
         onSubmit={async (answers) => {
           await new Promise((r) => setTimeout(r, 600)); // pretend network (or mutation.mutateAsync)
+          localStorage.removeItem(draftKey(config.id));
           setSubmitted(answers);
         }}
       >
@@ -243,11 +259,12 @@ function NavButtons() {
           <TriangleAlert className="size-4" /> Submit failed. Try again.
         </p>
       )}
-      <div className="flex justify-between">
+      <div className="flex justify-between gap-2">
         <Button type="button" variant="outline" onClick={back} disabled={!canGoBack}>
           <ArrowLeft /> Back
         </Button>
-        <Button type="submit" disabled={isSubmitting}>
+        <SaveDraftButton />
+        <Button type="submit" disabled={isSubmitting} className="ml-auto">
           {isSubmitting ? (
             <>
               <Loader2 className="animate-spin" /> Submitting…
@@ -264,6 +281,25 @@ function NavButtons() {
         </Button>
       </div>
     </div>
+  );
+}
+
+function SaveDraftButton() {
+  const { save, isSaving, isDirty, error } = useSaveDraft(async (draft) => {
+    await new Promise((r) => setTimeout(r, 300)); // pretend network
+    localStorage.setItem(draftKey(draft.formId), JSON.stringify(draft));
+  });
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={() => void save()}
+      disabled={isSaving || !isDirty}
+      title={error ? "Couldn't save the draft" : "Saved drafts reopen where you left off"}
+    >
+      {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+      {isSaving ? "Saving…" : isDirty ? "Save draft" : "Saved"}
+    </Button>
   );
 }
 

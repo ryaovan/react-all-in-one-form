@@ -139,17 +139,18 @@ Only register the types your configs use: a missing one throws an error naming t
 
 ### Hooks
 
-| Hook                       | Returns                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `useFlowStep()`            | `step`, `number` (1-based), `path` / `pathIndex` (progress), `isFirstStep`, `isLastStep`, `isReview`    |
-| `useFlowFields()`          | The current step's visible fields                                                                       |
-| `useFlowField(id)`         | One field's `field`, `value`, `error`, `visible`, `setValue`, `validate`                                |
-| `useFlowNavigation()`      | `next`, `back`, `goToStep`, `reset`, `canGoBack`, `isLastStep`, `status`, `isSubmitting`, `submitError` |
-| `useFlowAnswers()`         | All answers so far                                                                                      |
-| `useFlowErrors()`          | Errors on the current step                                                                              |
-| `useFlowReview()`          | Answered fields grouped by step, for a `type: "review"` step (each with a `displayValue`)               |
-| `useFlowSelector(fn)`      | Any slice of state; re-renders only when that slice changes                                             |
-| `useFlowManagerInstance()` | The `FlowManager`, for imperative calls (`setAnswers`, `getSubmission`, …)                              |
+| Hook                       | Returns                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `useFlowStep()`            | `step`, `number` (1-based), `path` / `pathIndex` (progress), `isFirstStep`, `isLastStep`, `isReview`                                |
+| `useFlowFields()`          | The current step's visible fields                                                                                                   |
+| `useFlowField(id)`         | One field's `field`, `value`, `error`, `visible`, `setValue`, `validate`                                                            |
+| `useFlowNavigation()`      | `next`, `back`, `goToStep`, `fastForward`, `saveDraft`, `reset`, `canGoBack`, `isLastStep`, `status`, `isSubmitting`, `submitError` |
+| `useSaveDraft(onSave)`     | `save`, `isSaving`, `isDirty`, `lastSavedAt`, `error`, for a "Save draft" button ([Drafts](#drafts-and-resuming))                   |
+| `useFlowAnswers()`         | All answers so far                                                                                                                  |
+| `useFlowErrors()`          | Errors on the current step                                                                                                          |
+| `useFlowReview()`          | Answered fields grouped by step, for a `type: "review"` step (each with a `displayValue`)                                           |
+| `useFlowSelector(fn)`      | Any slice of state; re-renders only when that slice changes                                                                         |
+| `useFlowManagerInstance()` | The `FlowManager`, for imperative calls (`setAnswers`, `getSubmission`, …)                                                          |
 
 ### Components
 
@@ -304,6 +305,48 @@ defineFieldComponents({ /* …, */ file: FileInput });
 ```
 
 With `multiple`, each pick is added to the list (duplicates skipped); otherwise it replaces the file. `formatFileSize` and `fileMatchesAccept` are exported for building your upload UI. The playground's [`FileUpload`](playground/components.tsx) adds drag-and-drop.
+
+## Drafts and resuming
+
+Long forms get abandoned halfway. The provider can hand you a draft to store and pick it back up later, without you collecting values from your inputs.
+
+**Save** a draft from a button with `useSaveDraft`, or on every change with `onDraftChange`:
+
+```tsx
+function SaveDraftButton() {
+  const { save, isSaving, isDirty, error } = useSaveDraft((draft) => api.saveDraft(draft));
+  return (
+    <button type="button" onClick={save} disabled={isSaving || !isDirty}>
+      {isSaving ? "Saving…" : isDirty ? "Save draft" : "Saved"}
+    </button>
+  );
+}
+
+// or autosave (debounce it if you write to a server):
+<FlowManagerProvider
+  config={config}
+  components={components}
+  onDraftChange={(draft) => localStorage.setItem(draft.formId, JSON.stringify(draft))}
+/>;
+```
+
+A draft is plain JSON: `{ formId, version, stepId, answers, omittedFields, savedAt }`. Files can't be serialized, so file answers are left out and listed in `omittedFields` (ask the user to attach them again). `onDraftChange` isn't called once the form has been submitted, so that's a good moment to delete the stored draft.
+
+**Resume** by passing the draft back:
+
+```tsx
+const draft = JSON.parse(localStorage.getItem("pet-adoption") ?? "null");
+
+<FlowManagerProvider config={config} components={components} draft={draft} />;
+```
+
+The provider loads its answers and **fast-forwards**: it walks the flow from the start, validating each step, and opens on the first step that's incomplete or invalid. If everything validates, it opens on the last step before submit, usually the review step. The skipped steps become the history, so Back works as if the user had clicked through them, and no "Required" errors are shown. A draft from a form with a different `id` is ignored.
+
+You can also call it yourself:
+
+- `fastForward: true`: the same jump for plain `initialAnswers`.
+- `fastForward()`: from `useFlowNavigation()` or the manager, at any time.
+- `findResumePoint(config, answers)`: the pure version, returning `{ stepId, history, reason }`, where `reason` is `"invalid"`, `"undecided"` or `"complete"`.
 
 ## Input masks
 

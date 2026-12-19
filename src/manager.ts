@@ -1,5 +1,7 @@
 import {
   buildFieldSchema,
+  createDraft,
+  findResumePoint,
   getAnswersInScope,
   getInitialAnswers,
   getNextStepId,
@@ -12,6 +14,8 @@ import {
   validateStep,
   type Answers,
   type FieldErrors,
+  type FlowDraft,
+  type ResumePoint,
   type ReviewItem,
 } from "./engine";
 import { SUBMIT, type Field, type FormConfig, type Step } from "./schema";
@@ -21,6 +25,23 @@ export type SubmitStatus = "idle" | "submitting" | "success" | "error";
 export interface FlowManagerOptions {
   /** Pre-filled answers (e.g. a saved draft). Overrides each field's `defaultValue`. */
   initialAnswers?: Answers;
+  /**
+   * Start on the step where `initialAnswers` run out instead of on `start`: the first
+   * step that doesn't validate, or the last step before submit when they're complete.
+   * See `fastForward()`.
+   */
+  fastForward?: boolean;
+  /**
+   * A draft from `saveDraft()` / `onDraftChange` to resume: its answers are loaded
+   * (on top of `initialAnswers`) and the flow fast-forwards to where they run out.
+   * Ignored when it was saved from a form with a different `id`.
+   */
+  draft?: FlowDraft | null;
+  /**
+   * Called with a fresh draft whenever answers or the current step change: autosave it
+   * (debounce if you write to a server). Not called after a successful submit.
+   */
+  onDraftChange?: (draft: FlowDraft) => void;
   /**
    * Called with the cleaned answers (hidden / abandoned-branch fields removed).
    * May return a promise: TanStack Query's `mutation.mutateAsync` drops straight in.
@@ -66,15 +87,17 @@ type Listener = () => void;
 export class FlowManager {
   readonly config: FormConfig;
   private onSubmit: FlowManagerOptions["onSubmit"];
+  private onDraftChange: FlowManagerOptions["onDraftChange"];
   private snapshot: FlowSnapshot;
   private listeners = new Set<Listener>();
 
   constructor(config: FormConfig, options: FlowManagerOptions = {}) {
     this.config = config;
     this.onSubmit = options.onSubmit;
+    const draft = options.draft?.formId === config.id ? options.draft : undefined;
     this.snapshot = this.derive(
       {
-        answers: getInitialAnswers(config, options.initialAnswers),
+        answers: getInitialAnswers(config, { ...options.initialAnswers, ...draft?.answers }),
         history: [config.start],
         errors: {},
         status: "idle",
@@ -82,6 +105,9 @@ export class FlowManager {
       },
       undefined,
     );
+    if (options.fastForward || draft) this.fastForward();
+    // Set after the initial fast-forward so constructing a manager doesn't "save" anything.
+    this.onDraftChange = options.onDraftChange;
   }
 
   // --- subscription (useSyncExternalStore-compatible; arrow fns so they can be passed around)
@@ -96,6 +122,11 @@ export class FlowManager {
   /** Swap the submit handler without resetting state (e.g. a new closure each render). */
   setOnSubmit(onSubmit: FlowManagerOptions["onSubmit"]) {
     this.onSubmit = onSubmit;
+  }
+
+  /** Swap the autosave handler without resetting state. */
+  setOnDraftChange(onDraftChange: FlowManagerOptions["onDraftChange"]) {
+    this.onDraftChange = onDraftChange;
   }
 
   // --- actions
@@ -173,6 +204,27 @@ export class FlowManager {
     if (i < history.length - 1) this.update({ errors: {}, history: history.slice(0, i + 1) });
   };
 
+  /**
+   * Jump to where the answers run out, e.g. to resume a saved draft: the first step
+   * whose answers are missing or invalid, or the last step before submit (usually a
+   * review step) when everything validates. The steps passed become the history, so
+   * Back works as if the user had clicked through them. No errors are shown.
+   */
+  fastForward = (): ResumePoint => {
+    const point = findResumePoint(this.config, this.snapshot.answers);
+    this.update({ history: point.history, errors: {} });
+    return point;
+  };
+
+  /**
+   * The flow so far as a JSON-safe draft (answers, current step, form id and version).
+   * Files can't be saved: they're dropped and listed in `omittedFields`.
+   */
+  saveDraft = (): FlowDraft => {
+    const s = this.snapshot;
+    return createDraft(this.config, s.answers, s.step.id);
+  };
+
   /** Start over with fresh (or given) answers. */
   reset = (initialAnswers?: Answers) => {
     this.update({
@@ -197,6 +249,9 @@ export class FlowManager {
     const prev = this.snapshot;
     this.snapshot = this.derive({ ...base(prev), ...patch }, prev);
     for (const listener of this.listeners) listener();
+    const s = this.snapshot;
+    const moved = s.answers !== prev.answers || s.history !== prev.history;
+    if (moved && s.status !== "success") this.onDraftChange?.(this.saveDraft());
   }
 
   private derive(b: Base, prev: FlowSnapshot | undefined): FlowSnapshot {

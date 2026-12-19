@@ -16,7 +16,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { Answers, FieldErrors, ReviewItem } from "../engine";
+import type { Answers, FieldErrors, FlowDraft, ResumePoint, ReviewItem } from "../engine";
 import type { FlowManager, FlowSnapshot, SubmitStatus } from "../manager";
 import type { Field, FieldType, FormConfig, Step } from "../schema";
 import { useFlowManager, type UseFormFlowOptions } from "./useFormFlow";
@@ -170,10 +170,19 @@ export function FlowManagerProvider({
   fieldComponents = {},
   manager: external,
   initialAnswers,
+  fastForward,
+  draft,
+  onDraftChange,
   onSubmit,
   children,
 }: FlowManagerProviderProps) {
-  const owned = useFlowManager(config, { initialAnswers, onSubmit });
+  const owned = useFlowManager(config, {
+    initialAnswers,
+    fastForward,
+    draft,
+    onDraftChange,
+    onSubmit,
+  });
   const manager = external ?? owned;
   const idPrefix = useId();
   const value = useMemo(
@@ -302,6 +311,10 @@ export interface FlowNavigation {
   next: () => Promise<boolean>;
   back: () => void;
   goToStep: (stepId: string) => void;
+  /** Jump to where the answers run out (see FlowManager.fastForward). */
+  fastForward: () => ResumePoint;
+  /** The flow so far as a JSON-safe draft (see FlowManager.saveDraft). */
+  saveDraft: () => FlowDraft;
   reset: (initialAnswers?: Answers) => void;
   canGoBack: boolean;
   isLastStep: boolean;
@@ -330,6 +343,64 @@ export function useFlowNavigation(): FlowNavigation {
   );
 }
 
+export interface SaveDraftState {
+  /** Build a draft of the flow so far and hand it to your save function. Resolves to the
+   * saved draft, or undefined if saving failed (see `error`) or a save is in flight. */
+  save: () => Promise<FlowDraft | undefined>;
+  isSaving: boolean;
+  /** When the last successful save happened (this session). */
+  lastSavedAt: Date | null;
+  /** True when answers changed since the last successful save (or nothing saved yet). */
+  isDirty: boolean;
+  /** What the last save threw or rejected with; cleared on the next success. */
+  error: unknown;
+}
+
+/**
+ * State for a "Save draft" button: `save()` builds the draft from the provider's state
+ * (no need to collect values from your inputs) and passes it to `onSave`, which can be
+ * async, e.g. a TanStack Query `mutateAsync` or a localStorage write.
+ *
+ *   const { save, isSaving, isDirty } = useSaveDraft((draft) => api.saveDraft(draft));
+ *   <button type="button" onClick={save} disabled={isSaving || !isDirty}>Save draft</button>
+ */
+export function useSaveDraft(onSave: (draft: FlowDraft) => unknown): SaveDraftState {
+  const manager = useFlowManagerInstance();
+  const answers = useFlowSelector((s) => s.answers);
+  const [savedAnswers, setSavedAnswers] = useState<Answers | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const saving = useRef(false);
+  const latestOnSave = useRef(onSave);
+  useEffect(() => {
+    latestOnSave.current = onSave;
+  });
+
+  const save = useCallback(async () => {
+    if (saving.current) return undefined;
+    saving.current = true;
+    setIsSaving(true);
+    const snapshotAnswers = manager.getSnapshot().answers;
+    const draft = manager.saveDraft();
+    try {
+      await latestOnSave.current(draft);
+      setSavedAnswers(snapshotAnswers);
+      setLastSavedAt(new Date(draft.savedAt));
+      setError(null);
+      return draft;
+    } catch (e) {
+      setError(e);
+      return undefined;
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
+  }, [manager]);
+
+  return { save, isSaving, lastSavedAt, isDirty: answers !== savedAnswers, error };
+}
+
 function actions(manager: FlowManager) {
   return {
     setAnswer: manager.setAnswer,
@@ -338,6 +409,8 @@ function actions(manager: FlowManager) {
     next: manager.next,
     back: manager.back,
     goToStep: manager.goToStep,
+    fastForward: manager.fastForward,
+    saveDraft: manager.saveDraft,
     reset: manager.reset,
   };
 }

@@ -131,6 +131,81 @@ export function getAnswersInScope(config: FormConfig, answers: Answers, stepId: 
   };
 }
 
+/**
+ * A saved, JSON-safe snapshot of a flow in progress: store it anywhere (localStorage,
+ * your API) and pass it back as the `draft` option to resume.
+ */
+export interface FlowDraft {
+  /** The config's `id`: a draft only resumes into the same form. */
+  formId: string;
+  /** The config's `version` when saved. */
+  version: number;
+  /** The step the user was on. */
+  stepId: string;
+  /** Answers given so far, minus values that can't be serialized (files). */
+  answers: Answers;
+  /** Fields left out of `answers` because they can't be saved (e.g. file uploads). */
+  omittedFields: string[];
+  /** ISO timestamp. */
+  savedAt: string;
+}
+
+/** Build a FlowDraft from answers. File answers are dropped and listed in `omittedFields`. */
+export function createDraft(config: FormConfig, answers: Answers, stepId: string): FlowDraft {
+  const saved: Answers = {};
+  const omittedFields: string[] = [];
+  for (const [id, value] of Object.entries(answers)) {
+    if (value === undefined) continue;
+    if (isFile(value) || (Array.isArray(value) && value.some(isFile))) omittedFields.push(id);
+    else saved[id] = value;
+  }
+  return {
+    formId: config.id,
+    version: config.version,
+    stepId,
+    answers: saved,
+    omittedFields,
+    savedAt: new Date().toISOString(),
+  };
+}
+
+export interface ResumePoint {
+  /** The step to resume on. */
+  stepId: string;
+  /** Steps passed through from `start`, ending with `stepId` (a ready-made Back history). */
+  history: string[];
+  /**
+   * Why it stopped there: `"invalid"` (a step's answers are missing or don't validate),
+   * `"undecided"` (no `next` rule matches the answers yet) or `"complete"` (every step
+   * validates; `stepId` is the last step before submit, usually a review step).
+   */
+  reason: "invalid" | "undecided" | "complete";
+}
+
+/**
+ * Where to pick a saved draft back up: walks the flow from `start` with `answers`,
+ * validating each step, and stops at the first step that fails validation. When every
+ * step passes, stops on the last step before `"$submit"` (it never submits).
+ */
+export function findResumePoint(config: FormConfig, answers: Answers): ResumePoint {
+  const history: string[] = [];
+  let stepId = config.start;
+  for (;;) {
+    history.push(stepId);
+    const step = getStep(config, stepId);
+    const scope = getAnswersInScope(config, answers, stepId);
+    if (!validateStep(step, scope).success) return { stepId, history, reason: "invalid" };
+    const next = getNextStepId(step, scope);
+    if (next === SUBMIT) return { stepId, history, reason: "complete" };
+    // Loops are rejected when a config is parsed; the `includes` check just guarantees
+    // this terminates for configs that skipped parsing.
+    if (next === undefined || history.includes(next)) {
+      return { stepId, history, reason: "undecided" };
+    }
+    stepId = next;
+  }
+}
+
 /** Starting answers: every field's `defaultValue`, overridden by `initial`. */
 export function getInitialAnswers(config: FormConfig, initial: Answers = {}): Answers {
   const answers: Answers = {};

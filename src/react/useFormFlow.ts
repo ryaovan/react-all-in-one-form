@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import type { Answers } from "../engine";
+import type { Answers, FlowDraft } from "../engine";
 import { FlowManager } from "../manager";
 import type { FormConfig } from "../schema";
 
 export interface UseFormFlowOptions {
   /** Pre-filled answers (e.g. a saved draft). Overrides each field's `defaultValue`. */
   initialAnswers?: Answers;
+  /**
+   * Open on the step where `initialAnswers` run out (first invalid step, or the last
+   * step before submit) instead of the first step. For resuming drafts.
+   */
+  fastForward?: boolean;
+  /** A saved draft to resume: loads its answers and fast-forwards. Ignored for another form. */
+  draft?: FlowDraft | null;
+  /** Called with a fresh draft whenever answers or the step change, for autosave. */
+  onDraftChange?: (draft: FlowDraft) => void;
   /**
    * Called with the cleaned answers (hidden / abandoned-branch fields removed).
    * May return a promise: pass TanStack Query's `mutation.mutateAsync` straight in.
@@ -23,6 +32,10 @@ export function useFlowManager(config: FormConfig, options: UseFormFlowOptions =
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const manager = useMemo(() => new FlowManager(config, options), [config]);
   useEffect(() => manager.setOnSubmit(options.onSubmit), [manager, options.onSubmit]);
+  useEffect(
+    () => manager.setOnDraftChange(options.onDraftChange),
+    [manager, options.onDraftChange],
+  );
   return manager;
 }
 
@@ -42,6 +55,8 @@ export function useFormFlow(config: FormConfig, options: UseFormFlowOptions = {}
     next: manager.next,
     back: manager.back,
     goToStep: manager.goToStep,
+    fastForward: manager.fastForward,
+    saveDraft: manager.saveDraft,
     reset: manager.reset,
   };
 }
