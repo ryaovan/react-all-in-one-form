@@ -11,51 +11,31 @@ An opinionated, all-in-one toolkit for building and rendering multi-step React f
 
 ## What's included
 
-**Define the form in JSON**
-
-- One config file describes the steps, their fields and the rules between them. Editors can autocomplete and check it with the bundled JSON Schema, and `defineForm` types it in TypeScript.
-- Configs are validated with Zod when loaded, so mistakes fail fast with a precise path: unknown step or field ids, duplicate ids, invalid regex patterns, steps that loop back.
-
-**Rules engine**
-
-- Branching navigation: `next` is a step id, `$submit`, or a list of rules checked top to bottom with a fallback.
-- Conditions: `equals`, `notEquals`, `in`, `notIn`, `gt`/`gte`/`lt`/`lte` and `isEmpty`, combined with `all`, `any` and `not`.
-- Conditional fields (`visibleWhen`). Hidden fields aren't required and aren't submitted, and neither are answers from branches the user backed out of.
-- Plain functions (`resolveFlow`, `validateStep`, `getSubmission`, …) that run without React, in tests or on a server.
-
-**Fields**
-
-- `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox` and `file`, with labels, descriptions, placeholders and defaults.
-- Input masks such as `"(999) 999-9999"`: formatting as you type, caret handling, a generated placeholder and a completeness check.
-- File uploads with `accept`, `multiple`, `maxFiles` and `maxSize`, plus `toFormData` to submit them.
-
-**Validation**
-
-- Zod schemas generated from the config for every field and step: required, min/max, length, pattern, email, allowed options, masks and files, with custom messages.
-- Checked on blur (without flagging fields the user hasn't filled yet) and on Next. `buildStepSchema` hands the same schema to other Zod-aware tools.
-
-**React**
-
-- `FlowManagerProvider` runs the flow. You register one component per field type, and `<FlowFields />` renders the right ones for the current step.
-- Hooks for the step, its fields, a single field, navigation, answers, errors, the review and any custom selector. Components re-render only when their slice changes.
-- `inputProps` wire native inputs in one spread: value, change handling, masking and accessibility attributes.
-- `FlowForm`: Enter or a submit button advances, a failed Next focuses the first invalid field, and step changes move focus and are announced to screen readers.
-- Review steps get every answer with a display value, plus `goToStep` for Edit links.
-- An async `onSubmit` with status and error state; TanStack Query's `mutateAsync` drops straight in.
-- `FlowManager` works without React too.
-
-**Drafts**
-
-- `useSaveDraft` for a "Save draft" button, or `onDraftChange` to autosave. Drafts are plain JSON.
-- Resume a draft and the form fast-forwards to the first incomplete step, or to the review step when everything is filled in.
-
-**Visualize**
-
-- `FormFlowDiagram` draws the config as a state machine on a pan/zoom canvas: steps, conditional arrows and the path the current answers take. It flags unreachable steps and missing fallbacks, and has light and dark themes.
-
-**Packaging**
-
-- ESM and CommonJS builds with TypeScript types. React 18+ and Zod 4 are peer dependencies, and the visualizer is a separate entry point.
+| Area             | Feature               | What you get                                                                                                    |
+| ---------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Config**       | JSON source of truth  | One file describes the steps, their fields and the rules between them                                           |
+|                  | Editor support        | Autocomplete and checks from the bundled JSON Schema; `defineForm` types it in TypeScript                       |
+|                  | Config validation     | Zod checks on load, with a precise path: unknown or duplicate ids, invalid regex patterns, steps that loop back |
+| **Rules engine** | Branching             | `next` is a step id, `$submit`, or rules checked top to bottom with a fallback                                  |
+|                  | Conditions            | `equals`, `notEquals`, `in`, `notIn`, `gt`/`gte`/`lt`/`lte`, `isEmpty`, combined with `all`, `any`, `not`       |
+|                  | Conditional fields    | `visibleWhen`; hidden fields and abandoned branches aren't required or submitted                                |
+|                  | Headless engine       | Plain functions (`resolveFlow`, `validateStep`, `getSubmission`, …) for tests or a server                       |
+| **Fields**       | Field types           | `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox`, `file`                             |
+|                  | Input masks           | `"(999) 999-9999"` style: format as you type, caret handling, placeholder, completeness check                   |
+|                  | File uploads          | `accept`, `multiple`, `maxFiles`, `maxSize`, and `toFormData` to submit them                                    |
+| **Validation**   | Generated Zod schemas | Required, min/max, length, pattern, email, options, masks and files, with custom messages                       |
+|                  | When it runs          | On blur (without flagging untouched fields) and on Next; `buildStepSchema` for other Zod-aware tools            |
+| **React**        | `FlowManagerProvider` | Runs the flow; register one component per field type and `<FlowFields />` renders the step                      |
+|                  | Hooks                 | Step, fields, a single field, navigation, answers, errors, review, custom selectors; fine-grained re-renders    |
+|                  | `inputProps`          | Value, change handling, masking and accessibility attributes in one spread                                      |
+|                  | `FlowForm`            | Enter advances, a failed Next focuses the first invalid field, step changes move focus and are announced        |
+|                  | Review steps          | Every answer with a display value, plus `goToStep` for Edit links                                               |
+|                  | Submitting            | Async `onSubmit` with status and error state; TanStack Query's `mutateAsync` drops straight in                  |
+|                  | Without React         | `FlowManager` is framework-agnostic                                                                             |
+| **Drafts**       | Saving                | `useSaveDraft` for a "Save draft" button, or `onDraftChange` to autosave; drafts are plain JSON                 |
+|                  | Resuming              | Fast-forwards to the first incomplete step, or to the review step when everything is filled in                  |
+| **Visualizer**   | `FormFlowDiagram`     | The config as a pan/zoom state machine: arrows, the current path, unreachable steps, light and dark themes      |
+| **Packaging**    | Builds                | ESM and CommonJS with types; React 18+ and Zod 4 as peers; the visualizer is a separate entry point             |
 
 ## Install
 
