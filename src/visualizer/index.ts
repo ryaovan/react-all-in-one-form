@@ -1,4 +1,10 @@
-export { FormFlowDiagram, type FormFlowDiagramProps } from "./FormFlowDiagram";
+export {
+  FormFlowDiagram,
+  lightDiagramTheme,
+  darkDiagramTheme,
+  type FormFlowDiagramProps,
+  type DiagramTheme,
+} from "./FormFlowDiagram";
 export {
   buildFlowGraph,
   describeCondition,

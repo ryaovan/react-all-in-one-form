@@ -275,6 +275,7 @@ import { FormFlowDiagram } from "react-all-in-one-form/visualizer";
 - **Conditions on arrows:** `petType = dog`, `otherwise` (dashed) for a fallback rule.
 - **Fields show their `visibleWhen`:** e.g. `shown if housingType = house AND petType = dog`.
 - **Live highlighting:** pass `answers` and `currentStepId` (from `useFormFlow`) to light up the current step and the path the answers lead through.
+- **Dark mode:** `colorMode="dark"` switches to an Atom One Dark palette; `theme={{ accent: "#f0f" }}` overrides individual colors (see `DiagramTheme`, `lightDiagramTheme`, `darkDiagramTheme`).
 - **Spec warnings on cards:** unreachable steps, rule lists with no fallback that could get stuck (unless they cover every option of a required choice), and rules placed after a fallback.
 
 The visualizer is a separate entry point, so the core package doesn't pull in React Flow. Install it alongside: `npm i @xyflow/react`.
@@ -287,6 +288,7 @@ The visualizer is a separate entry point, so the core package doesn't pull in Re
 nvm use              # Node version from .nvmrc
 npm install
 npm run dev          # playground: try the example form beside its live flow diagram, or edit the JSON
+                     # (field kit built with shadcn/ui + Base UI + Tailwind v4: playground/components.tsx)
 npm test             # vitest
 npm run typecheck
 npm run lint         # eslint (lint:fix to autofix)
