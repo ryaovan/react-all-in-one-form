@@ -150,7 +150,12 @@ export interface MaskChange {
  * @param nextValue the input's value after the edit (unmasked mess is fine)
  * @param caret     the input's selectionStart after the edit
  */
-export function maskInputChange(mask: string, prevValue: string, nextValue: string, caret: number): MaskChange {
+export function maskInputChange(
+  mask: string,
+  prevValue: string,
+  nextValue: string,
+  caret: number,
+): MaskChange {
   let result = applyMask(nextValue, mask);
   // How many slot characters sit before the caret: the caret goes after that many in the output.
   let slotsBefore = applyMask(nextValue.slice(0, caret), mask).raw.length;
@@ -164,7 +169,11 @@ export function maskInputChange(mask: string, prevValue: string, nextValue: stri
     result = applyMask(raw, mask);
   }
 
-  return { value: result.masked, raw: result.raw, caret: caretAfterSlots(result.masked, mask, slotsBefore) };
+  return {
+    value: result.masked,
+    raw: result.raw,
+    caret: caretAfterSlots(result.masked, mask, slotsBefore),
+  };
 }
 
 /** Index in `masked` just after the nth filled slot (0 = start). */

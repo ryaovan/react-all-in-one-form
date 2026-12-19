@@ -96,7 +96,13 @@ export function resolveFlow(config: FormConfig, answers: Answers, until?: string
     const step = getStep(config, current);
 
     // Fields on a step can react to earlier steps and to each other.
-    const scope = { ...effective, ...pick(answers, step.fields.map((f) => f.id)) };
+    const scope = {
+      ...effective,
+      ...pick(
+        answers,
+        step.fields.map((f) => f.id),
+      ),
+    };
     for (const field of getVisibleFields(step, scope)) {
       if (field.id in answers) effective[field.id] = answers[field.id];
     }
@@ -118,7 +124,10 @@ export function getAnswersInScope(config: FormConfig, answers: Answers, stepId: 
   const step = getStep(config, stepId);
   return {
     ...resolveFlow(config, answers, stepId).answers,
-    ...pick(answers, step.fields.map((f) => f.id)),
+    ...pick(
+      answers,
+      step.fields.map((f) => f.id),
+    ),
   };
 }
 
@@ -145,13 +154,19 @@ function typed(expected: string) {
 }
 
 function stringSchema(field: Field): z.ZodType {
-  let s = field.type === "email" ? z.email(typed("Enter a valid email address")) : z.string(typed("Expected text"));
+  let s =
+    field.type === "email"
+      ? z.email(typed("Enter a valid email address"))
+      : z.string(typed("Expected text"));
   s = s.trim();
   for (const rule of field.validation ?? []) {
     const error = rule.message;
-    if (rule.rule === "minLength") s = s.min(rule.value, { error: error ?? `Must be at least ${rule.value} characters` });
-    if (rule.rule === "maxLength") s = s.max(rule.value, { error: error ?? `Must be at most ${rule.value} characters` });
-    if (rule.rule === "pattern") s = s.regex(new RegExp(rule.value), { error: error ?? "Invalid format" });
+    if (rule.rule === "minLength")
+      s = s.min(rule.value, { error: error ?? `Must be at least ${rule.value} characters` });
+    if (rule.rule === "maxLength")
+      s = s.max(rule.value, { error: error ?? `Must be at most ${rule.value} characters` });
+    if (rule.rule === "pattern")
+      s = s.regex(new RegExp(rule.value), { error: error ?? "Invalid format" });
   }
   const mask = "mask" in field ? field.mask : undefined;
   if (mask) return s.refine((v) => isMaskComplete(v, mask), { error: "Incomplete" });
@@ -161,8 +176,10 @@ function stringSchema(field: Field): z.ZodType {
 function numberSchema(field: Field): z.ZodType {
   let n = z.number(typed("Must be a number"));
   for (const rule of field.validation ?? []) {
-    if (rule.rule === "min") n = n.min(rule.value, { error: rule.message ?? `Must be at least ${rule.value}` });
-    if (rule.rule === "max") n = n.max(rule.value, { error: rule.message ?? `Must be at most ${rule.value}` });
+    if (rule.rule === "min")
+      n = n.min(rule.value, { error: rule.message ?? `Must be at least ${rule.value}` });
+    if (rule.rule === "max")
+      n = n.max(rule.value, { error: rule.message ?? `Must be at most ${rule.value}` });
   }
   return z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v), n);
 }
@@ -170,9 +187,7 @@ function numberSchema(field: Field): z.ZodType {
 /** The Zod schema for one field's answer. */
 export function buildFieldSchema(field: Field): z.ZodType {
   if (field.type === "checkbox") {
-    return field.required
-      ? z.literal(true, { error: REQUIRED })
-      : z.boolean().optional();
+    return field.required ? z.literal(true, { error: REQUIRED }) : z.boolean().optional();
   }
 
   let schema: z.ZodType;
@@ -182,7 +197,10 @@ export function buildFieldSchema(field: Field): z.ZodType {
       break;
     case "select":
     case "radio":
-      schema = z.enum(field.options.map((o) => o.value) as [string, ...string[]], typed("Choose one of the options"));
+      schema = z.enum(
+        field.options.map((o) => o.value) as [string, ...string[]],
+        typed("Choose one of the options"),
+      );
       break;
     default:
       schema = stringSchema(field);
@@ -203,7 +221,7 @@ export function buildStepSchema(step: Step, answers: Answers) {
 }
 
 export type StepValidation =
-  | { success: true; data: Answers; errors: {} }
+  | { success: true; data: Answers; errors: Record<string, never> }
   | { success: false; data?: undefined; errors: FieldErrors };
 
 export function validateStep(step: Step, answers: Answers): StepValidation {

@@ -62,8 +62,14 @@ describe("useFormFlow", () => {
       useFormFlow(config, {
         onSubmit,
         initialAnswers: {
-          fullName: "Ada", email: "a@b.co", age: 30, petType: "cat", indoorOnly: "no",
-          housingType: "house", ownership: "own", agreeToTerms: true,
+          fullName: "Ada",
+          email: "a@b.co",
+          age: 30,
+          petType: "cat",
+          indoorOnly: "no",
+          housingType: "house",
+          ownership: "own",
+          agreeToTerms: true,
         },
       }),
     );

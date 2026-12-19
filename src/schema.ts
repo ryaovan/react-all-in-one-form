@@ -25,10 +25,7 @@ export type FieldCondition = {
 };
 
 export type Condition =
-  | FieldCondition
-  | { all: Condition[] }
-  | { any: Condition[] }
-  | { not: Condition };
+  FieldCondition | { all: Condition[] } | { any: Condition[] } | { not: Condition };
 
 export const CONDITION_OPERATORS = [
   "equals",
@@ -57,10 +54,9 @@ const fieldConditionSchema = z
     lte: z.number().optional(),
     isEmpty: z.boolean().optional(),
   })
-  .refine(
-    (c) => CONDITION_OPERATORS.filter((op) => c[op] !== undefined).length === 1,
-    { message: `A field condition needs exactly one of: ${CONDITION_OPERATORS.join(", ")}` },
-  );
+  .refine((c) => CONDITION_OPERATORS.filter((op) => c[op] !== undefined).length === 1, {
+    message: `A field condition needs exactly one of: ${CONDITION_OPERATORS.join(", ")}`,
+  });
 
 export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
   z.union([
@@ -78,8 +74,16 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
 const validationRuleSchema = z.discriminatedUnion("rule", [
   z.strictObject({ rule: z.literal("min"), value: z.number(), message: z.string().optional() }),
   z.strictObject({ rule: z.literal("max"), value: z.number(), message: z.string().optional() }),
-  z.strictObject({ rule: z.literal("minLength"), value: z.number().int().nonnegative(), message: z.string().optional() }),
-  z.strictObject({ rule: z.literal("maxLength"), value: z.number().int().nonnegative(), message: z.string().optional() }),
+  z.strictObject({
+    rule: z.literal("minLength"),
+    value: z.number().int().nonnegative(),
+    message: z.string().optional(),
+  }),
+  z.strictObject({
+    rule: z.literal("maxLength"),
+    value: z.number().int().nonnegative(),
+    message: z.string().optional(),
+  }),
   z.strictObject({ rule: z.literal("pattern"), value: z.string(), message: z.string().optional() }),
 ]);
 
@@ -93,7 +97,10 @@ const optionSchema = z.strictObject({
 export type FieldOption = z.infer<typeof optionSchema>;
 
 const baseField = {
-  id: z.string().min(1).describe("Unique across the whole form. The answer is stored under this key."),
+  id: z
+    .string()
+    .min(1)
+    .describe("Unique across the whole form. The answer is stored under this key."),
   label: z.string(),
   description: z.string().optional(),
   required: z.boolean().optional(),
@@ -109,9 +116,13 @@ export const fieldSchema = z.discriminatedUnion("type", [
     defaultValue: z.string().optional(),
     mask: z
       .string()
-      .refine(isValidMask, { message: "A mask needs at least one slot: 9 (digit), a (letter) or * (either)" })
+      .refine(isValidMask, {
+        message: "A mask needs at least one slot: 9 (digit), a (letter) or * (either)",
+      })
       .optional()
-      .describe('Input mask. 9 = digit, a = letter, * = either; anything else is inserted as-is. E.g. "(999) 999-9999".'),
+      .describe(
+        'Input mask. 9 = digit, a = letter, * = either; anything else is inserted as-is. E.g. "(999) 999-9999".',
+      ),
   }),
   z.strictObject({
     ...baseField,
@@ -182,10 +193,18 @@ export const formConfigSchema = formObjectSchema.superRefine((form, ctx) => {
 
   form.steps.forEach((step, s) => {
     if (step.id === SUBMIT) {
-      ctx.addIssue({ code: "custom", path: ["steps", s, "id"], message: `"${SUBMIT}" is reserved` });
+      ctx.addIssue({
+        code: "custom",
+        path: ["steps", s, "id"],
+        message: `"${SUBMIT}" is reserved`,
+      });
     }
     if (stepIds.has(step.id)) {
-      ctx.addIssue({ code: "custom", path: ["steps", s, "id"], message: `Duplicate step id "${step.id}"` });
+      ctx.addIssue({
+        code: "custom",
+        path: ["steps", s, "id"],
+        message: `Duplicate step id "${step.id}"`,
+      });
     }
     stepIds.add(step.id);
 
@@ -216,7 +235,11 @@ export const formConfigSchema = formObjectSchema.superRefine((form, ctx) => {
     else if ("any" in cond) cond.any.forEach((c, i) => checkCondition(c, [...path, "any", i]));
     else if ("not" in cond) checkCondition(cond.not, [...path, "not"]);
     else if (!fieldIds.has(cond.field)) {
-      ctx.addIssue({ code: "custom", path: [...path, "field"], message: `Unknown field "${cond.field}"` });
+      ctx.addIssue({
+        code: "custom",
+        path: [...path, "field"],
+        message: `Unknown field "${cond.field}"`,
+      });
     }
   };
 
@@ -230,7 +253,8 @@ export const formConfigSchema = formObjectSchema.superRefine((form, ctx) => {
       });
     }
     step.fields.forEach((field, f) => {
-      if (field.visibleWhen) checkCondition(field.visibleWhen, ["steps", s, "fields", f, "visibleWhen"]);
+      if (field.visibleWhen)
+        checkCondition(field.visibleWhen, ["steps", s, "fields", f, "visibleWhen"]);
     });
   });
 });

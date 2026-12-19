@@ -23,13 +23,27 @@ function PetAdoptionForm() {
   const form = useFormFlow(config, { onSubmit: submit.mutateAsync });
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); form.next(); }}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.next();
+      }}
+    >
       <h2>{form.step.title}</h2>
       {form.fields.map((field) => (
-        <MyField key={field.id} field={field} value={form.answers[field.id]}
-          onChange={(v) => form.setAnswer(field.id, v)} error={form.errors[field.id]} />
+        <MyField
+          key={field.id}
+          field={field}
+          value={form.answers[field.id]}
+          onChange={(v) => form.setAnswer(field.id, v)}
+          error={form.errors[field.id]}
+        />
       ))}
-      {form.canGoBack && <button type="button" onClick={form.back}>Back</button>}
+      {form.canGoBack && (
+        <button type="button" onClick={form.back}>
+          Back
+        </button>
+      )}
       <button type="submit" disabled={form.status === "submitting"}>
         {form.isLastStep ? "Submit" : "Next"}
       </button>
@@ -53,11 +67,11 @@ Add `"$schema"` pointing at `form-config.schema.json` (shipped with the package,
 ```jsonc
 {
   "$schema": "./node_modules/react-all-in-one-form/form-config.schema.json",
-  "id": "pet-adoption",       // unique form id
-  "version": 1,               // bump when the config changes
+  "id": "pet-adoption", // unique form id
+  "version": 1, // bump when the config changes
   "title": "Pet Adoption Application",
-  "start": "about-you",       // id of the first step
-  "steps": [ /* flat list of steps */ ]
+  "start": "about-you", // id of the first step
+  "steps": [/* flat list of steps */],
 }
 ```
 
@@ -67,29 +81,29 @@ Add `"$schema"` pointing at `form-config.schema.json` (shipped with the package,
 
 Steps are a **flat list**. Order in the array doesn't matter for flow — each step says where to go next.
 
-| Key           | Description |
-|---------------|-------------|
-| `id`          | Unique step id, referenced by `start` and `next`. |
-| `title`       | Heading shown for the step. |
-| `description` | Optional helper text. |
+| Key           | Description                                                                          |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `id`          | Unique step id, referenced by `start` and `next`.                                    |
+| `title`       | Heading shown for the step.                                                          |
+| `description` | Optional helper text.                                                                |
 | `type`        | Optional. `"form"` (default) or `"review"` (the hook provides a summary of answers). |
-| `fields`      | The fields rendered on this step. |
-| `next`        | Where to go after this step (see below). |
+| `fields`      | The fields rendered on this step.                                                    |
+| `next`        | Where to go after this step (see below).                                             |
 
 ### Fields
 
-| Key            | Description |
-|----------------|-------------|
-| `id`           | Unique across the whole form; the answer is stored under this key. |
-| `type`         | `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox`. |
-| `label`        | Label shown to the user. |
-| `description`  | Optional helper text. |
-| `required`     | `true` if the field must be filled (or, for a checkbox, ticked) to continue. |
-| `options`      | For `select` / `radio`: `[{ "value", "label" }]`. |
-| `defaultValue` | Optional starting value. |
-| `placeholder`  | Optional, for text-like and number fields. |
-| `mask`         | Optional, for text-like fields. See [Input masks](#input-masks). |
-| `visibleWhen`  | Optional condition; the field only renders (and validates) when it's true. |
+| Key            | Description                                                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | Unique across the whole form; the answer is stored under this key.                                                                     |
+| `type`         | `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox`.                                                           |
+| `label`        | Label shown to the user.                                                                                                               |
+| `description`  | Optional helper text.                                                                                                                  |
+| `required`     | `true` if the field must be filled (or, for a checkbox, ticked) to continue.                                                           |
+| `options`      | For `select` / `radio`: `[{ "value", "label" }]`.                                                                                      |
+| `defaultValue` | Optional starting value.                                                                                                               |
+| `placeholder`  | Optional, for text-like and number fields.                                                                                             |
+| `mask`         | Optional, for text-like fields. See [Input masks](#input-masks).                                                                       |
+| `visibleWhen`  | Optional condition; the field only renders (and validates) when it's true.                                                             |
 | `validation`   | Optional list of rules: `min` / `max` (numbers), `minLength` / `maxLength` / `pattern` (text), each `{ "rule", "value", "message"? }`. |
 
 ### Navigation (`next`)
@@ -103,18 +117,19 @@ Steps are a **flat list**. Order in the array doesn't matter for flow — each s
     { "goTo": "review" }
   ]
   ```
+
 - `"$submit"` — submit the form.
 
 ### Conditions
 
 Used by `visibleWhen` and `next[].if`. A condition compares an answer by field id using exactly one operator:
 
-| Operator                   | Example |
-|----------------------------|---------|
-| `equals` / `notEquals`     | `{ "field": "petType", "equals": "dog" }` |
-| `in` / `notIn`             | `{ "field": "housingType", "in": ["house", "other"] }` |
-| `gt` / `gte` / `lt` / `lte`| `{ "field": "age", "gte": 65 }` |
-| `isEmpty`                  | `{ "field": "notes", "isEmpty": false }` |
+| Operator                    | Example                                                |
+| --------------------------- | ------------------------------------------------------ |
+| `equals` / `notEquals`      | `{ "field": "petType", "equals": "dog" }`              |
+| `in` / `notIn`              | `{ "field": "housingType", "in": ["house", "other"] }` |
+| `gt` / `gte` / `lt` / `lte` | `{ "field": "age", "gte": 65 }`                        |
+| `isEmpty`                   | `{ "field": "notes", "isEmpty": false }`               |
 
 Combine them with `all` (and), `any` (or), and `not`:
 
@@ -131,13 +146,14 @@ Combine them with `all` (and), `any` (or), and `not`:
 
 A mask is a pattern where `9` is a digit, `a` is a letter, `*` is a letter or digit, and anything else is inserted for the user. Escape a slot character with a backslash to use it literally (`"\\9"` in JSON).
 
-| Mask               | Typed        | Shown            |
-|--------------------|--------------|------------------|
-| `(999) 999-9999`   | `5551234567` | `(555) 123-4567` |
-| `99/99/9999`       | `12252026`   | `12/25/2026`     |
-| `a9a 9a9`          | `k1a2b3`     | `k1a 2b3`        |
+| Mask             | Typed        | Shown            |
+| ---------------- | ------------ | ---------------- |
+| `(999) 999-9999` | `5551234567` | `(555) 123-4567` |
+| `99/99/9999`     | `12252026`   | `12/25/2026`     |
+| `a9a 9a9`        | `k1a2b3`     | `k1a 2b3`        |
 
 Behavior:
+
 - Characters that don't fit the next slot are dropped; anything past the last slot is dropped.
 - Literals appear only once the slot after them is filled (`(555`, not `(555) `).
 - Typing or pasting the literals yourself works (`555-123-4567` → `(555) 123-4567`).
@@ -147,7 +163,11 @@ Behavior:
 For your input components, `useMaskInput` returns props for a controlled `<input>` (formatting, caret position, placeholder like `(___) ___-____`, numeric keyboard for digit-only masks):
 
 ```tsx
-const props = useMaskInput({ mask: field.mask, value, onChange: (masked, raw) => setValue(masked) });
+const props = useMaskInput({
+  mask: field.mask,
+  value,
+  onChange: (masked, raw) => setValue(masked),
+});
 return <input {...props} />;
 ```
 
@@ -160,6 +180,10 @@ nvm use              # Node version from .nvmrc
 npm install
 npm test             # vitest
 npm run typecheck
+npm run lint         # eslint (lint:fix to autofix)
+npm run format       # prettier (format:check in CI)
 npm run build        # tsup -> dist/
 npm run schema:json  # regenerate form-config.schema.json after changing src/schema.ts
 ```
+
+In VS Code, install the recommended ESLint and Prettier extensions when prompted; the workspace settings format on save and apply ESLint fixes.

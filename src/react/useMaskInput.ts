@@ -27,7 +27,8 @@ export function useMaskInput({ mask, value, onChange }: UseMaskInputOptions) {
   useLayoutEffect(() => {
     const input = ref.current;
     if (caret.current === null || !input) return;
-    if (input.ownerDocument.activeElement === input) input.setSelectionRange(caret.current, caret.current);
+    if (input.ownerDocument.activeElement === input)
+      input.setSelectionRange(caret.current, caret.current);
     caret.current = null;
   });
 
@@ -45,7 +46,9 @@ export function useMaskInput({ mask, value, onChange }: UseMaskInputOptions) {
     [mask, value, onChange],
   );
 
-  const digitsOnly = mask ? parseMask(mask).every((t) => t.kind === "literal" || t.slot === "9") : false;
+  const digitsOnly = mask
+    ? parseMask(mask).every((t) => t.kind === "literal" || t.slot === "9")
+    : false;
 
   return {
     ref,

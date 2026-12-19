@@ -37,7 +37,10 @@ export function useFormFlow(config: FormConfig, options: UseFormFlowOptions) {
 
   const stepId = history[history.length - 1]!;
   const step = getStep(config, stepId);
-  const scope = useMemo(() => getAnswersInScope(config, answers, stepId), [config, answers, stepId]);
+  const scope = useMemo(
+    () => getAnswersInScope(config, answers, stepId),
+    [config, answers, stepId],
+  );
   const fields = useMemo(() => getVisibleFields(step, scope), [step, scope]);
   const nextStepId = getNextStepId(step, scope);
   const flow = useMemo(() => resolveFlow(config, answers), [config, answers]);

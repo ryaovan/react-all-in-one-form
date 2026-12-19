@@ -61,7 +61,11 @@ describe("slot types", () => {
 
 describe("applyMask", () => {
   it("formats raw input", () => {
-    expect(applyMask("5551234567", PHONE)).toEqual({ masked: "(555) 123-4567", raw: "5551234567", complete: true });
+    expect(applyMask("5551234567", PHONE)).toEqual({
+      masked: "(555) 123-4567",
+      raw: "5551234567",
+      complete: true,
+    });
   });
 
   it("returns empty for empty input", () => {
@@ -95,7 +99,10 @@ describe("applyMask", () => {
   });
 
   it("drops input beyond the last slot", () => {
-    expect(applyMask("55512345678999", PHONE)).toMatchObject({ masked: "(555) 123-4567", raw: "5551234567" });
+    expect(applyMask("55512345678999", PHONE)).toMatchObject({
+      masked: "(555) 123-4567",
+      raw: "5551234567",
+    });
   });
 
   it("supports trailing literals once complete", () => {
@@ -130,7 +137,11 @@ describe("unmask / isMaskComplete / placeholder", () => {
 
 describe("maskInputChange (caret handling)", () => {
   it("formats while typing at the end and puts the caret at the end", () => {
-    expect(maskInputChange(PHONE, "(555", "(5551", 5)).toEqual({ value: "(555) 1", raw: "5551", caret: 7 });
+    expect(maskInputChange(PHONE, "(555", "(5551", 5)).toEqual({
+      value: "(555) 1",
+      raw: "5551",
+      caret: 7,
+    });
   });
 
   it("keeps the caret after the inserted character when typing in the middle", () => {
@@ -141,7 +152,11 @@ describe("maskInputChange (caret handling)", () => {
   });
 
   it("backspacing a slot character removes it", () => {
-    expect(maskInputChange(PHONE, "(555) 1", "(555) ", 6)).toEqual({ value: "(555", raw: "555", caret: 4 });
+    expect(maskInputChange(PHONE, "(555) 1", "(555) ", 6)).toEqual({
+      value: "(555",
+      raw: "555",
+      caret: 4,
+    });
   });
 
   it("backspacing over a literal removes the slot character before it", () => {
@@ -164,7 +179,11 @@ describe("maskInputChange (caret handling)", () => {
   });
 
   it("ignores rejected characters without moving the caret", () => {
-    expect(maskInputChange(PHONE, "(555", "(555x", 5)).toEqual({ value: "(555", raw: "555", caret: 4 });
+    expect(maskInputChange(PHONE, "(555", "(555x", 5)).toEqual({
+      value: "(555",
+      raw: "555",
+      caret: 4,
+    });
   });
 
   it("handles a paste of a full value", () => {

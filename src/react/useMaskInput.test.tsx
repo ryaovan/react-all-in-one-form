@@ -45,7 +45,10 @@ describe("useMaskInput", () => {
     // Backspace over ")" with the caret right after it.
     // Simulate the browser: value changes, caret sits where the ")" was.
     // (The native setter bypasses React's value tracking, like a real keystroke.)
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "(555 123");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      input,
+      "(555 123",
+    );
     input.setSelectionRange(4, 4);
     fireEvent.input(input);
     expect(input.value).toBe("(551) 23");

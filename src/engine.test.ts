@@ -46,11 +46,18 @@ describe("config schema", () => {
           title: "X",
           start: "nope",
           steps: [
-            { id: "a", title: "A", fields: [{ id: "f", type: "text", label: "F" }], next: "missing" },
+            {
+              id: "a",
+              title: "A",
+              fields: [{ id: "f", type: "text", label: "F" }],
+              next: "missing",
+            },
             {
               id: "a",
               title: "A again",
-              fields: [{ id: "f", type: "text", label: "F", visibleWhen: { field: "ghost", equals: 1 } }],
+              fields: [
+                { id: "f", type: "text", label: "F", visibleWhen: { field: "ghost", equals: 1 } },
+              ],
               next: "$submit",
             },
           ],
@@ -75,7 +82,12 @@ describe("config schema", () => {
       parseFormConfig({
         ...example,
         steps: example.steps.map((s) =>
-          s.id === "home" ? { ...s, next: [{ if: { field: "ownership", equals: "rent", in: ["own"] }, goTo: "review" }] } : s,
+          s.id === "home"
+            ? {
+                ...s,
+                next: [{ if: { field: "ownership", equals: "rent", in: ["own"] }, goTo: "review" }],
+              }
+            : s,
         ),
       }),
     ).toThrow(/exactly one of/);
@@ -90,20 +102,47 @@ describe("conditions", () => {
     expect(evaluateCondition({ field: "s", in: ["x", "y"] }, a)).toBe(true);
     expect(evaluateCondition({ field: "empty", isEmpty: true }, a)).toBe(true);
     expect(evaluateCondition({ field: "missing", isEmpty: true }, a)).toBe(true);
-    expect(evaluateCondition({ all: [{ field: "n", equals: 5 }, { not: { field: "s", equals: "y" } }] }, a)).toBe(true);
-    expect(evaluateCondition({ any: [{ field: "n", equals: 1 }, { field: "s", equals: "y" }] }, a)).toBe(false);
+    expect(
+      evaluateCondition(
+        { all: [{ field: "n", equals: 5 }, { not: { field: "s", equals: "y" } }] },
+        a,
+      ),
+    ).toBe(true);
+    expect(
+      evaluateCondition(
+        {
+          any: [
+            { field: "n", equals: 1 },
+            { field: "s", equals: "y" },
+          ],
+        },
+        a,
+      ),
+    ).toBe(false);
   });
 });
 
 describe("flow", () => {
   it("follows the dog + renter branch", () => {
     const flow = resolveFlow(config, dogRenter);
-    expect(flow.path).toEqual(["about-you", "pet-choice", "dog-details", "home", "landlord", "review"]);
+    expect(flow.path).toEqual([
+      "about-you",
+      "pet-choice",
+      "dog-details",
+      "home",
+      "landlord",
+      "review",
+    ]);
     expect(flow.complete).toBe(true);
   });
 
   it("follows the cat + owner branch", () => {
-    const flow = resolveFlow(config, { ...dogRenter, petType: "cat", indoorOnly: "yes", ownership: "own" });
+    const flow = resolveFlow(config, {
+      ...dogRenter,
+      petType: "cat",
+      indoorOnly: "yes",
+      ownership: "own",
+    });
     expect(flow.path).toEqual(["about-you", "pet-choice", "cat-details", "home", "review"]);
   });
 
@@ -155,15 +194,25 @@ describe("visibility and validation", () => {
 
   it("requires required checkboxes to be ticked", () => {
     const review = getStep(config, "review");
-    expect(validateStep(review, { agreeToTerms: false }).errors).toEqual({ agreeToTerms: "Required" });
+    expect(validateStep(review, { agreeToTerms: false }).errors).toEqual({
+      agreeToTerms: "Required",
+    });
   });
 });
 
 describe("review", () => {
   it("lists answered steps with display labels", () => {
     const review = getReview(config, dogRenter);
-    expect(review.map((r) => r.stepId)).toEqual(["about-you", "pet-choice", "dog-details", "home", "landlord"]);
-    const size = review.find((r) => r.stepId === "dog-details")!.fields.find((f) => f.id === "dogSize")!;
+    expect(review.map((r) => r.stepId)).toEqual([
+      "about-you",
+      "pet-choice",
+      "dog-details",
+      "home",
+      "landlord",
+    ]);
+    const size = review
+      .find((r) => r.stepId === "dog-details")!
+      .fields.find((f) => f.id === "dogSize")!;
     expect(size.displayValue).toBe("Medium (20–50 lb)");
   });
 });
@@ -174,14 +223,21 @@ describe("masked fields", () => {
 
   it("requires a complete, correctly formatted value", () => {
     expect(validateStep(landlord, { ...base, landlordPhone: "(555) 010-0100" }).success).toBe(true);
-    expect(validateStep(landlord, { ...base, landlordPhone: "(555) 010" }).errors).toEqual({ landlordPhone: "Incomplete" });
-    expect(validateStep(landlord, { ...base, landlordPhone: "5550100100" }).errors).toEqual({ landlordPhone: "Incomplete" });
+    expect(validateStep(landlord, { ...base, landlordPhone: "(555) 010" }).errors).toEqual({
+      landlordPhone: "Incomplete",
+    });
+    expect(validateStep(landlord, { ...base, landlordPhone: "5550100100" }).errors).toEqual({
+      landlordPhone: "Incomplete",
+    });
   });
 
   it("rejects an invalid mask in the config", () => {
     const steps = example.steps.map((s) =>
       s.id === "landlord"
-        ? { ...s, fields: s.fields.map((f) => (f.id === "landlordPhone" ? { ...f, mask: "---" } : f)) }
+        ? {
+            ...s,
+            fields: s.fields.map((f) => (f.id === "landlordPhone" ? { ...f, mask: "---" } : f)),
+          }
         : s,
     );
     expect(() => parseFormConfig({ ...example, steps })).toThrow(/at least one slot/);
