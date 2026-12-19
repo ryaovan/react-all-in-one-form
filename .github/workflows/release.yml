@@ -8,9 +8,10 @@
 # Pre-release versions (1.2.0-beta.0) are published under the npm dist-tag "next" and
 # marked as pre-releases on GitHub; everything else becomes "latest".
 #
-# Authenticates with the NPM_TOKEN repository secret: an npm access token that can publish
-# this package (with "bypass 2FA" if your account requires 2FA for publishing).
-# Provenance links each published version to the run that built it.
+# Publishes with npm trusted publishing: npm checks this workflow's GitHub OIDC identity
+# against the package's trusted publisher (ryaovan/react-all-in-one-form, release.yml,
+# environment npm), so no npm token is stored. Provenance links each published version
+# to the run that built it.
 name: Release
 
 on:
@@ -53,7 +54,7 @@ jobs:
     environment: npm
     permissions:
       contents: write # push the version commit and tag, create the GitHub Release
-      id-token: write # npm --provenance
+      id-token: write # npm trusted publishing and --provenance
     steps:
       - name: Manual releases run from main
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
@@ -128,7 +129,6 @@ jobs:
       # prepublishOnly runs the checks, regenerates the JSON Schema and builds.
       - name: Publish to npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
           DIST_TAG: ${{ steps.version.outputs.dist_tag }}
         run: |
