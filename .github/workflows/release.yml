@@ -3,9 +3,9 @@
 #   npm version patch   # or minor / major: bumps package.json, commits, tags vX.Y.Z
 #   git push --follow-tags
 #
-# Uses npm trusted publishing (OIDC), so there's no npm token to store. One-time setup
-# on npmjs.com: package Settings → Trusted publishing → GitHub Actions, with
-# repository ryaovan/react-all-in-one-form, workflow file release.yml and environment npm.
+# Authenticates with the NPM_TOKEN repository secret: an npm granular access token with
+# read and write access to this package (and "bypass 2FA" if your account requires 2FA
+# for publishing). Provenance links each published version to the run that built it.
 name: Release
 
 on:
@@ -25,7 +25,7 @@ jobs:
     environment: npm
     permissions:
       contents: read
-      id-token: write # npm trusted publishing + provenance
+      id-token: write # needed for --provenance
     steps:
       - uses: actions/checkout@v7
 
@@ -46,4 +46,6 @@ jobs:
       - run: npm ci
 
       # prepublishOnly runs the checks, regenerates the JSON Schema and builds.
-      - run: npm publish
+      - run: npm publish --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
