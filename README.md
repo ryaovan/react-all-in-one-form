@@ -12,10 +12,10 @@ An opinionated, all-in-one toolkit for building and rendering multi-step React f
 ## Install
 
 ```bash
-npm install react-all-in-one-form
+npm install react-all-in-one-form zod
 ```
 
-Needs React 18 or later. Zod comes with the package. For the [flow visualizer](#flow-visualizer), also install React Flow: `npm install @xyflow/react`.
+Needs React 18 or later and Zod 4. Zod is a peer dependency, so the schemas this package builds come from the same Zod as yours (one copy in your bundle, and `instanceof ZodError` works). For the [flow visualizer](#flow-visualizer), also install React Flow: `npm install @xyflow/react`.
 
 Editors can autocomplete and check config files against the bundled JSON Schema:
 
