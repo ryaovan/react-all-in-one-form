@@ -38,7 +38,9 @@ export type FieldValue<F extends Field = Field> = F extends { type: "number" }
   ? number | undefined
   : F extends { type: "checkbox" }
     ? boolean | undefined
-    : string | undefined;
+    : F extends { type: "file" }
+      ? File[] | undefined
+      : string | undefined;
 
 type InputType = "text" | "email" | "tel" | "number";
 
@@ -61,6 +63,25 @@ export interface NativeInputProps {
   "aria-describedby"?: string;
 }
 
+/**
+ * Ready-made props for a native `<input type="file">`. File inputs can't be controlled,
+ * so this one only reports picks: with `multiple`, new picks are added to the current
+ * list (duplicates skipped); otherwise they replace it. Render the chosen files from
+ * `value`, and remove one with `onChange(value.filter(...))`.
+ */
+export interface FileInputProps {
+  id: string;
+  name: string;
+  type: "file";
+  accept?: string;
+  multiple: boolean;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  onBlur: () => void;
+  required: boolean;
+  "aria-invalid": boolean;
+  "aria-describedby"?: string;
+}
+
 /** Props every registered field component receives. */
 export interface FieldComponentProps<F extends Field = Field> {
   /** This field's config entry: label, options, placeholder, mask, … */
@@ -75,8 +96,15 @@ export interface FieldComponentProps<F extends Field = Field> {
   id: string;
   /** DOM id for the error message, wired into `aria-describedby`. */
   errorId: string;
-  /** For text-like and number fields: spread onto an `<input>` to get masking and a11y for free. */
-  inputProps: F extends { type: InputType } ? NativeInputProps : undefined;
+  /**
+   * For text-like and number fields: spread onto an `<input>` to get masking and a11y for
+   * free. For file fields: spread onto an `<input type="file">` (see FileInputProps).
+   */
+  inputProps: F extends { type: InputType }
+    ? NativeInputProps
+    : F extends { type: "file" }
+      ? FileInputProps
+      : undefined;
 }
 
 /**
@@ -340,7 +368,7 @@ export function FlowField({ id }: { id: string }) {
   const masked = useMaskInput({
     mask: isText && "mask" in field ? field.mask : undefined,
     placeholder: "placeholder" in field ? field.placeholder : undefined,
-    value: typeof value === "string" ? value : value == null ? "" : String(value),
+    value: typeof value === "string" || typeof value === "number" ? String(value) : "",
     onChange: (v) => setValue(v),
   });
 
@@ -364,7 +392,7 @@ export function FlowField({ id }: { id: string }) {
     "aria-invalid": Boolean(error),
     "aria-describedby": error ? errorId : undefined,
   };
-  let inputProps: NativeInputProps | undefined;
+  let inputProps: NativeInputProps | FileInputProps | undefined;
   if (isText) {
     inputProps = { ...a11y, ...masked, type: field.type as InputType };
   } else if (field.type === "number") {
@@ -375,6 +403,21 @@ export function FlowField({ id }: { id: string }) {
       value: (value as number | undefined) ?? "",
       placeholder: field.placeholder,
       onChange: (e) => setValue(e.target.value === "" ? undefined : e.target.valueAsNumber),
+    };
+  } else if (field.type === "file") {
+    const multiple = field.multiple ?? false;
+    inputProps = {
+      ...a11y,
+      type: "file",
+      accept: field.accept,
+      multiple,
+      onChange: (e) => {
+        const picked = Array.from(e.target.files ?? []);
+        e.target.value = ""; // so picking the same file again still fires a change
+        if (picked.length === 0) return;
+        setValue(multiple ? mergeFiles(value as File[] | undefined, picked) : picked.slice(0, 1));
+        void validate();
+      },
     };
   }
 
@@ -410,4 +453,11 @@ export function FlowForm({ children, noValidate = true, ...rest }: FlowFormProps
       {children ?? <FlowFields />}
     </form>
   );
+}
+
+const fileKey = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
+
+function mergeFiles(current: File[] = [], picked: File[]): File[] {
+  const seen = new Set(current.map(fileKey));
+  return [...current, ...picked.filter((f) => !seen.has(fileKey(f)))];
 }

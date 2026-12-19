@@ -156,6 +156,32 @@ export const fieldSchema = z.discriminatedUnion("type", [
     type: z.literal("checkbox"),
     defaultValue: z.boolean().optional(),
   }),
+  z.strictObject({
+    ...baseField,
+    type: z.literal("file"),
+    accept: z
+      .string()
+      .optional()
+      .describe(
+        'Allowed files, as in HTML\'s accept attribute: MIME types and/or extensions, e.g. "image/*,.pdf".',
+      ),
+    multiple: z
+      .boolean()
+      .optional()
+      .describe("Allow more than one file. The answer is always a File[]."),
+    maxFiles: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("With `multiple`: most files allowed."),
+    maxSize: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Largest allowed size per file, in bytes (e.g. 5242880 for 5 MB)."),
+  }),
 ]);
 
 export type Field = z.infer<typeof fieldSchema>;

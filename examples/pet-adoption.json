@@ -153,6 +153,17 @@
           }
         },
         {
+          "id": "yardPhotos",
+          "type": "file",
+          "label": "Photos of your yard",
+          "description": "Up to 3 images, 5 MB each.",
+          "accept": "image/*",
+          "multiple": true,
+          "maxFiles": 3,
+          "maxSize": 5242880,
+          "visibleWhen": { "field": "hasFencedYard", "equals": true }
+        },
+        {
           "id": "ownership",
           "type": "radio",
           "label": "Do you own or rent?",
@@ -190,6 +201,15 @@
           "id": "petsAllowed",
           "type": "checkbox",
           "label": "My lease allows pets",
+          "required": true
+        },
+        {
+          "id": "leaseDocument",
+          "type": "file",
+          "label": "Copy of your lease",
+          "description": "PDF or image, up to 10 MB.",
+          "accept": ".pdf,image/*",
+          "maxSize": 10485760,
           "required": true
         }
       ],

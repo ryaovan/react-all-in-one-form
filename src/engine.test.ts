@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import example from "../examples/pet-adoption.json";
 import {
+  buildFieldSchema,
   evaluateCondition,
+  fileMatchesAccept,
+  formatFileSize,
+  toFormData,
   getReview,
   getStep,
   getSubmission,
@@ -242,7 +246,11 @@ describe("review", () => {
 
 describe("masked fields", () => {
   const landlord = getStep(config, "landlord");
-  const base = { landlordName: "Bob", petsAllowed: true };
+  const base = {
+    landlordName: "Bob",
+    petsAllowed: true,
+    leaseDocument: [new File(["%PDF"], "lease.pdf", { type: "application/pdf" })],
+  };
 
   it("requires a complete, correctly formatted value", () => {
     expect(validateStep(landlord, { ...base, landlordPhone: "(555) 010-0100" }).success).toBe(true);
@@ -264,5 +272,98 @@ describe("masked fields", () => {
         : s,
     );
     expect(() => parseFormConfig({ ...example, steps })).toThrow(/at least one slot/);
+  });
+});
+
+describe("file fields", () => {
+  const home = getStep(config, "home");
+  const landlord = getStep(config, "landlord");
+  const yardPhotos = home.fields.find((f) => f.id === "yardPhotos")!;
+  const lease = landlord.fields.find((f) => f.id === "leaseDocument")!;
+  const image = (name: string, size = 10) =>
+    new File([new Uint8Array(size)], name, { type: "image/jpeg" });
+  const pdf = new File(["%PDF"], "lease.pdf", { type: "application/pdf" });
+  const error = (field: typeof lease, value: unknown) => {
+    const result = buildFieldSchema(field).safeParse(value);
+    return result.success ? undefined : result.error.issues[0]?.message;
+  };
+
+  it("matches accept lists by extension, MIME type and wildcard", () => {
+    expect(fileMatchesAccept(pdf, ".pdf,image/*")).toBe(true);
+    expect(fileMatchesAccept(image("a.JPG"), ".pdf,image/*")).toBe(true);
+    expect(fileMatchesAccept({ name: "a.PDF", type: "" }, ".pdf")).toBe(true);
+    expect(fileMatchesAccept({ name: "a.txt", type: "text/plain" }, ".pdf,image/*")).toBe(false);
+    expect(
+      fileMatchesAccept({ name: "a.json", type: "application/json" }, "application/json"),
+    ).toBe(true);
+    expect(fileMatchesAccept({ name: "a.txt", type: "text/plain" }, " ")).toBe(true);
+  });
+
+  it("formats sizes", () => {
+    expect(formatFileSize(512)).toBe("512 B");
+    expect(formatFileSize(1536)).toBe("1.5 KB");
+    expect(formatFileSize(5 * 1024 * 1024)).toBe("5 MB");
+  });
+
+  it("validates required, count, type and size", () => {
+    expect(error(lease, undefined)).toBe("Required");
+    expect(error(lease, [])).toBe("Required");
+    expect(error(lease, [pdf])).toBeUndefined();
+    // Not `multiple`: one file only.
+    expect(error(lease, [pdf, image("b.jpg")])).toBe("Choose one file");
+    expect(error(lease, [new File(["x"], "notes.txt", { type: "text/plain" })])).toBe(
+      "notes.txt isn't an allowed file type",
+    );
+    expect(error(lease, [image("huge.jpg", 10 * 1024 * 1024 + 1)])).toBe(
+      "huge.jpg is larger than 10 MB",
+    );
+    expect(error(lease, ["lease.pdf"])).toBe("Expected a file");
+
+    // Optional, `multiple` with maxFiles 3.
+    expect(error(yardPhotos, undefined)).toBeUndefined();
+    expect(error(yardPhotos, [image("1.jpg"), image("2.jpg"), image("3.jpg")])).toBeUndefined();
+    expect(
+      error(
+        yardPhotos,
+        [1, 2, 3, 4].map((n) => image(`${n}.jpg`)),
+      ),
+    ).toBe("Choose at most 3 files");
+    expect(error(yardPhotos, [pdf])).toBe("lease.pdf isn't an allowed file type");
+  });
+
+  it("shows file names on review and hides the field until its rule matches", () => {
+    const answers: Answers = {
+      ...dogRenter,
+      hasFencedYard: true,
+      yardPhotos: [image("front.jpg"), image("back.jpg")],
+      leaseDocument: [pdf],
+    };
+    expect(getVisibleFields(home, answers).map((f) => f.id)).toContain("yardPhotos");
+    expect(
+      getVisibleFields(home, { ...answers, hasFencedYard: false }).map((f) => f.id),
+    ).not.toContain("yardPhotos");
+    const fields = getReview(config, answers).flatMap((r) => r.fields);
+    expect(fields.find((f) => f.id === "yardPhotos")?.displayValue).toBe("front.jpg, back.jpg");
+    expect(fields.find((f) => f.id === "leaseDocument")?.displayValue).toBe("lease.pdf");
+  });
+
+  it("builds FormData with one entry per file", () => {
+    const data = toFormData({
+      fullName: "Ada",
+      age: 30,
+      firstPet: true,
+      skipped: undefined,
+      yardPhotos: [image("front.jpg"), image("back.jpg")],
+      leaseDocument: [pdf],
+    });
+    expect(data.get("fullName")).toBe("Ada");
+    expect(data.get("age")).toBe("30");
+    expect(data.get("firstPet")).toBe("true");
+    expect(data.has("skipped")).toBe(false);
+    expect(data.getAll("yardPhotos").map((f) => (f as File).name)).toEqual([
+      "front.jpg",
+      "back.jpg",
+    ]);
+    expect((data.get("leaseDocument") as File).name).toBe("lease.pdf");
   });
 });

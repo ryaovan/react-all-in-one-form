@@ -105,16 +105,16 @@ The provider owns the flow: answers, step history, validation (Zod, from the con
 
 Each component in `components` receives `FieldComponentProps`:
 
-| Prop            | Description                                                                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `field`         | The field's config entry, narrowed by type (`options` on select/radio, `mask` on text, …).                                                             |
-| `value`         | The answer: `string` for text-like/select/radio, `number` for number, `boolean` for checkbox.                                                          |
-| `onChange`      | Set the answer.                                                                                                                                        |
-| `onBlur`        | Validates the field early (empty fields aren't flagged until Next).                                                                                    |
-| `error`         | Message to show, if any.                                                                                                                               |
-| `required`      | From the config.                                                                                                                                       |
-| `id`, `errorId` | Stable DOM ids for `<label htmlFor>` and `aria-describedby`.                                                                                           |
-| `inputProps`    | For text, email, tel and number: spread onto an `<input>` and you get value, change handling, input masking with caret handling, placeholder and a11y. |
+| Prop            | Description                                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `field`         | The field's config entry, narrowed by type (`options` on select/radio, `mask` on text, …).                                                                                                                                                             |
+| `value`         | The answer: `string` for text-like/select/radio, `number` for number, `boolean` for checkbox, `File[]` for file.                                                                                                                                       |
+| `onChange`      | Set the answer.                                                                                                                                                                                                                                        |
+| `onBlur`        | Validates the field early (empty fields aren't flagged until Next).                                                                                                                                                                                    |
+| `error`         | Message to show, if any.                                                                                                                                                                                                                               |
+| `required`      | From the config.                                                                                                                                                                                                                                       |
+| `id`, `errorId` | Stable DOM ids for `<label htmlFor>` and `aria-describedby`.                                                                                                                                                                                           |
+| `inputProps`    | For text, email, tel and number: spread onto an `<input>` and you get value, change handling, input masking with caret handling, placeholder and a11y. For file: spread onto an `<input type="file">` (picks are added with `multiple`, else replace). |
 
 Only register the types your configs use: a missing one throws an error naming the field. Override a single field with `fieldComponents={{ landlordPhone: FancyPhoneInput }}`.
 
@@ -181,14 +181,18 @@ Steps are a **flat list**. Order in the array doesn't matter for flow — each s
 | Key            | Description                                                                                                                            |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`           | Unique across the whole form; the answer is stored under this key.                                                                     |
-| `type`         | `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox`.                                                           |
+| `type`         | `text`, `email`, `tel`, `textarea`, `number`, `select`, `radio`, `checkbox`, `file`.                                                   |
 | `label`        | Label shown to the user.                                                                                                               |
 | `description`  | Optional helper text.                                                                                                                  |
 | `required`     | `true` if the field must be filled (or, for a checkbox, ticked) to continue.                                                           |
 | `options`      | For `select` / `radio`: `[{ "value", "label" }]`.                                                                                      |
-| `defaultValue` | Optional starting value.                                                                                                               |
+| `defaultValue` | Optional starting value (not for `file`).                                                                                              |
 | `placeholder`  | Optional hint text, for text-like, `number` and `select` fields. On a masked field it replaces the generated `(___) ___-____` hint.    |
 | `mask`         | Optional, for text-like fields. See [Input masks](#input-masks).                                                                       |
+| `accept`       | For `file`: allowed types, as in HTML's `accept`: `"image/*,.pdf"`. Checked on validation too.                                         |
+| `multiple`     | For `file`: allow several files (the answer is always a `File[]`).                                                                     |
+| `maxFiles`     | For `file` with `multiple`: most files allowed.                                                                                        |
+| `maxSize`      | For `file`: largest size per file, in bytes.                                                                                           |
 | `visibleWhen`  | Optional condition; the field only renders (and validates) when it's true.                                                             |
 | `validation`   | Optional list of rules: `min` / `max` (numbers), `minLength` / `maxLength` / `pattern` (text), each `{ "rule", "value", "message"? }`. |
 
@@ -227,6 +231,20 @@ Combine them with `all` (and), `any` (or), and `not`:
   ]
 }
 ```
+
+## File uploads
+
+A `file` field's answer is a `File[]`. The engine validates `required`, `accept`, `maxFiles` and `maxSize`, and the review shows file names. `File`s don't survive `JSON.stringify`, so submit with `toFormData`:
+
+```tsx
+<FlowManagerProvider
+  config={config}
+  components={components}
+  onSubmit={(answers) => fetch("/apply", { method: "POST", body: toFormData(answers) })}
+/>
+```
+
+Each file is appended under its field id; other answers are stringified. `formatFileSize` and `fileMatchesAccept` are exported for your upload UI.
 
 ## Input masks
 

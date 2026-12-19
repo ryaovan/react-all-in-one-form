@@ -136,7 +136,10 @@ export function getInitialAnswers(config: FormConfig, initial: Answers = {}): An
   const answers: Answers = {};
   for (const step of config.steps) {
     for (const field of step.fields) {
-      if (field.defaultValue !== undefined) answers[field.id] = field.defaultValue;
+      // Files can't come from JSON, so file fields have no defaultValue.
+      if ("defaultValue" in field && field.defaultValue !== undefined) {
+        answers[field.id] = field.defaultValue;
+      }
     }
   }
   return { ...answers, ...initial };
@@ -184,6 +187,73 @@ function numberSchema(field: Field): z.ZodType {
   return z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? Number(v) : v), n);
 }
 
+/** True for browser `File`s (and anything File-shaped: a Blob with a name). */
+export function isFile(value: unknown): value is File {
+  return typeof Blob !== "undefined" && value instanceof Blob && "name" in value;
+}
+
+/** Human-readable size: 512 B, 1.5 KB, 5 MB. */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let size = bytes / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit++;
+  }
+  return `${Number(size.toFixed(1))} ${units[unit]}`;
+}
+
+/**
+ * Whether a file matches an HTML-style `accept` list: extensions (".pdf"),
+ * exact MIME types ("application/pdf") or wildcards ("image/*").
+ */
+export function fileMatchesAccept(file: Pick<File, "name" | "type">, accept: string): boolean {
+  const tokens = accept
+    .split(",")
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  if (tokens.length === 0) return true;
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return tokens.some((t) =>
+    t.startsWith(".")
+      ? name.endsWith(t)
+      : t.endsWith("/*")
+        ? type.startsWith(t.slice(0, -1))
+        : type === t,
+  );
+}
+
+function fileSchema(field: Extract<Field, { type: "file" }>): z.ZodType {
+  const maxFiles = field.multiple ? field.maxFiles : 1;
+  let files = z.array(
+    z.custom<File>(isFile, { error: "Expected a file" }),
+    typed("Expected a list of files"),
+  );
+  if (maxFiles !== undefined) {
+    files = files.max(maxFiles, {
+      error: maxFiles === 1 ? "Choose one file" : `Choose at most ${maxFiles} files`,
+    });
+  }
+  return files.superRefine((list, ctx) => {
+    for (const file of list) {
+      if (field.accept && !fileMatchesAccept(file, field.accept)) {
+        ctx.addIssue({ code: "custom", message: `${file.name} isn't an allowed file type` });
+        return;
+      }
+      if (field.maxSize !== undefined && file.size > field.maxSize) {
+        ctx.addIssue({
+          code: "custom",
+          message: `${file.name} is larger than ${formatFileSize(field.maxSize)}`,
+        });
+        return;
+      }
+    }
+  });
+}
+
 /** The Zod schema for one field's answer. */
 export function buildFieldSchema(field: Field): z.ZodType {
   if (field.type === "checkbox") {
@@ -194,6 +264,9 @@ export function buildFieldSchema(field: Field): z.ZodType {
   switch (field.type) {
     case "number":
       schema = numberSchema(field);
+      break;
+    case "file":
+      schema = fileSchema(field);
       break;
     case "select":
     case "radio":
@@ -270,10 +343,32 @@ export function getReview(config: FormConfig, answers: Answers): ReviewItem[] {
 function formatValue(field: Field, value: unknown): string {
   if (isEmptyValue(value)) return "—";
   if (field.type === "checkbox") return value ? "Yes" : "No";
+  if (field.type === "file" && Array.isArray(value)) {
+    return value.map((f) => (isFile(f) ? f.name : String(f))).join(", ");
+  }
   if (field.type === "select" || field.type === "radio") {
     return field.options.find((o) => o.value === value)?.label ?? String(value);
   }
   return String(value);
+}
+
+/**
+ * Answers as `FormData`, for submitting forms with file fields (Files don't survive
+ * JSON.stringify). Files and lists of files are appended under the field id, one entry
+ * each; other values are stringified; empty values are skipped.
+ *
+ *   onSubmit={(answers) => fetch("/apply", { method: "POST", body: toFormData(answers) })}
+ */
+export function toFormData(answers: Answers): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(answers)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item === undefined || item === null) continue;
+      if (isFile(item)) data.append(key, item, item.name);
+      else data.append(key, typeof item === "object" ? JSON.stringify(item) : String(item));
+    }
+  }
+  return data;
 }
 
 function pick(answers: Answers, keys: string[]): Answers {

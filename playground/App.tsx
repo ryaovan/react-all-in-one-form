@@ -14,6 +14,8 @@ import {
   FlowForm,
   FlowManagerProvider,
   formConfigSchema,
+  formatFileSize,
+  isFile,
   useFlowAnswers,
   useFlowManagerInstance,
   useFlowNavigation,
@@ -275,7 +277,8 @@ function Submitted({ answers }: { answers: Answers | null }) {
       </div>
       <p className="text-sm text-muted-foreground">
         Only answers on the path you took are sent. Hidden fields and abandoned branches are
-        dropped:
+        dropped. With file fields, post it as{" "}
+        <code className="text-atom-orange">toFormData(answers)</code>:
       </p>
       <pre className="overflow-auto rounded-lg border bg-atom-darker p-4 font-mono text-xs leading-relaxed">
         <JsonHighlight value={answers} />
@@ -289,7 +292,14 @@ function Submitted({ answers }: { answers: Answers | null }) {
 
 /** Tiny JSON highlighter in Atom One Dark colors. */
 function JsonHighlight({ value }: { value: unknown }) {
-  const json = JSON.stringify(value, null, 2) ?? "";
+  // Files would print as {}: show what was picked instead.
+  const json =
+    JSON.stringify(
+      value,
+      (_, v: unknown) =>
+        isFile(v) ? `${v.name} (${v.type || "unknown type"}, ${formatFileSize(v.size)})` : v,
+      2,
+    ) ?? "";
   const parts: ReactNode[] = [];
   const token = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g;
   let last = 0;

@@ -16,6 +16,7 @@ import {
   type FieldComponentProps,
   type FieldOfType,
   type FieldValue,
+  type FileInputProps,
   type NativeInputProps,
 } from "./FlowManagerProvider";
 
@@ -93,6 +94,17 @@ function TextArea({ field, value, onChange, id }: FieldComponentProps<FieldOfTyp
   );
 }
 
+function FilePicker({ field, value, inputProps, error }: FieldComponentProps<FieldOfType<"file">>) {
+  return (
+    <div>
+      <label htmlFor={inputProps.id}>{field.label}</label>
+      <input {...inputProps} />
+      <output aria-label={`${field.label} files`}>{value?.map((f) => f.name).join(", ")}</output>
+      {error && <p>{error}</p>}
+    </div>
+  );
+}
+
 const components = defineFieldComponents({
   text: Text,
   email: Text,
@@ -102,6 +114,7 @@ const components = defineFieldComponents({
   select: Choice,
   checkbox: Check,
   textarea: TextArea,
+  file: FilePicker,
 });
 
 function StepTitle() {
@@ -158,6 +171,8 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string) => act(() => fireEvent.click(screen.getByRole("button", { name })));
 const heading = () => screen.getByRole("heading").textContent;
+const pick = (input: HTMLElement, ...files: File[]) =>
+  fireEvent.change(input, { target: { files } });
 
 describe("FlowManagerProvider", () => {
   it("renders each field with the component registered for its type and walks the flow", async () => {
@@ -191,6 +206,21 @@ describe("FlowManagerProvider", () => {
     await click("Next");
 
     fireEvent.click(screen.getByLabelText("House"));
+    fireEvent.click(screen.getByLabelText("My home has a fenced yard"));
+    // File fields: `multiple` adds to the list (skipping duplicates) and validates on pick.
+    const photos = screen.getByLabelText<HTMLInputElement>("Photos of your yard");
+    expect(photos.type).toBe("file");
+    expect(photos.accept).toBe("image/*");
+    expect(photos.multiple).toBe(true);
+    const front = new File(["a"], "front.jpg", { type: "image/jpeg" });
+    pick(photos, front);
+    pick(photos, front, new File(["b"], "back.jpg", { type: "image/jpeg" }));
+    expect(screen.getByLabelText("Photos of your yard files").textContent).toBe(
+      "front.jpg, back.jpg",
+    );
+    pick(photos, new File(["c"], "plan.pdf", { type: "application/pdf" }));
+    expect(screen.getByText("plan.pdf isn't an allowed file type")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("My home has a fenced yard")); // hides (and drops) them
     fireEvent.click(screen.getByLabelText("Rent"));
     await click("Next");
     expect(heading()).toBe("5. Landlord details");
@@ -201,9 +231,16 @@ describe("FlowManagerProvider", () => {
     type("Landlord name", "Bob");
     fireEvent.click(screen.getByLabelText("My lease allows pets"));
     await click("Next");
+    expect(screen.getByText("Required")).toBeTruthy(); // the lease upload
+    const lease = new File(["%PDF"], "lease.pdf", { type: "application/pdf" });
+    // Not `multiple`: a new pick replaces the old one.
+    pick(screen.getByLabelText("Copy of your lease"), new File(["x"], "old.pdf"));
+    pick(screen.getByLabelText("Copy of your lease"), lease);
+    await click("Next");
 
     expect(heading()).toBe("6. Review and submit");
     expect(screen.getByText("Preferred size: Medium (20–50 lb)")).toBeTruthy();
+    expect(screen.getByText("Copy of your lease: lease.pdf")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("I confirm the information above is accurate"));
     await click("Submit");
 
@@ -213,8 +250,10 @@ describe("FlowManagerProvider", () => {
         petType: "dog",
         landlordPhone: "(555) 010-0100",
         dailyWalkMinutes: 45,
+        leaseDocument: [lease],
       }),
     );
+    expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty("yardPhotos");
   });
 
   it("wires a11y attributes and validates on blur", () => {
@@ -306,5 +345,10 @@ describe("types", () => {
     expectTypeOf<
       FieldComponentProps<FieldOfType<"textarea">>["inputProps"]
     >().toEqualTypeOf<undefined>();
+    expectTypeOf<FieldValue<FieldOfType<"file">>>().toEqualTypeOf<File[] | undefined>();
+    expectTypeOf<
+      FieldComponentProps<FieldOfType<"file">>["inputProps"]
+    >().toEqualTypeOf<FileInputProps>();
+    expectTypeOf<FieldOfType<"file">>().toHaveProperty("accept");
   });
 });
