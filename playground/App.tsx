@@ -196,7 +196,7 @@ function FormPanel({ submitted }: { submitted: Answers | null }) {
 }
 
 /**
- * Jump between the sections on the path the answers lead through. Steps already
+ * A select for jumping between the sections the answers lead through. Steps already
  * visited are always open. Later steps open once every step before them validates:
  * fastForward() rebuilds the history up to the first gap, then goToStep() lands on
  * the one clicked. Steps past the first gap stay locked.
@@ -215,51 +215,43 @@ function StepNav() {
     manager.goToStep(stepId);
   };
 
+  const items = path.map((id, i) => ({
+    value: id,
+    label: `${i + 1}. ${config.steps.find((s) => s.id === id)!.title}`,
+  }));
+
   return (
-    <nav aria-label="Form sections" className="-mx-2">
-      <ol className="flex flex-wrap gap-1">
-        {path.map((id, i) => {
-          const step = config.steps.find((s) => s.id === id)!;
-          const current = id === currentId;
-          const reachable = history.includes(id) || resume.history.includes(id);
-          const complete =
-            resume.history.includes(id) && (id !== resume.stepId || resume.reason !== "invalid");
-          return (
-            <li key={id} className="shrink-0">
-              <button
-                type="button"
-                onClick={() => go(id)}
-                disabled={!reachable || current}
-                aria-current={current ? "step" : undefined}
-                title={reachable ? step.title : "Finish the earlier sections first"}
-                className={[
-                  "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs whitespace-nowrap transition-colors",
-                  current
-                    ? "bg-accent text-accent-foreground"
-                    : reachable
-                      ? "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                      : "text-muted-foreground/50",
-                ].join(" ")}
-              >
-                <span
-                  className={[
-                    "flex size-4 items-center justify-center rounded-full border text-[10px]",
-                    current
-                      ? "border-primary text-primary"
-                      : complete
-                        ? "border-atom-green bg-atom-green/15 text-atom-green"
-                        : "border-current",
-                  ].join(" ")}
-                >
-                  {complete && !current ? <Check className="size-3" /> : i + 1}
-                </span>
-                {step.title}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+    <div className="flex items-center gap-3">
+      <span id="section-select-label" className="shrink-0 text-xs text-muted-foreground">
+        Jump to section
+      </span>
+      <Select
+        items={items}
+        value={currentId}
+        onValueChange={(id: string | null) => id && id !== currentId && go(id)}
+      >
+        <SelectTrigger size="sm" className="min-w-0 flex-1" aria-labelledby="section-select-label">
+          <SelectValue />
+        </SelectTrigger>
+        {/* Open below the trigger, so the first sections never end up off-screen. */}
+        <SelectContent alignItemWithTrigger={false}>
+          {items.map(({ value: id, label }) => {
+            const reachable = history.includes(id) || resume.history.includes(id);
+            const complete =
+              resume.history.includes(id) && (id !== resume.stepId || resume.reason !== "invalid");
+            return (
+              <SelectItem key={id} value={id} disabled={!reachable}>
+                {label}
+                {complete && <Check className="text-atom-green" aria-label="complete" />}
+                {!reachable && (
+                  <span className="text-xs text-muted-foreground">finish earlier sections</span>
+                )}
+              </SelectItem>
+            );
+          })}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
