@@ -37,6 +37,29 @@ describe("config schema", () => {
     expect(config.steps).toHaveLength(7);
   });
 
+  it("allows placeholder on text, number and select fields only", () => {
+    const withField = (field: Record<string, unknown>) => ({
+      id: "x",
+      version: 1,
+      title: "X",
+      start: "a",
+      steps: [
+        { id: "a", title: "A", fields: [{ id: "f", label: "F", ...field }], next: "$submit" },
+      ],
+    });
+    const options = [{ value: "a", label: "A" }];
+    for (const type of ["text", "email", "tel", "textarea", "number"]) {
+      expect(() => parseFormConfig(withField({ type, placeholder: "hint" }))).not.toThrow();
+    }
+    expect(() =>
+      parseFormConfig(withField({ type: "select", options, placeholder: "Choose one" })),
+    ).not.toThrow();
+    expect(() =>
+      parseFormConfig(withField({ type: "radio", options, placeholder: "x" })),
+    ).toThrow();
+    expect(() => parseFormConfig(withField({ type: "checkbox", placeholder: "x" }))).toThrow();
+  });
+
   it("reports broken references and duplicates", () => {
     const result = (() => {
       try {

@@ -101,7 +101,7 @@ Steps are a **flat list**. Order in the array doesn't matter for flow — each s
 | `required`     | `true` if the field must be filled (or, for a checkbox, ticked) to continue.                                                           |
 | `options`      | For `select` / `radio`: `[{ "value", "label" }]`.                                                                                      |
 | `defaultValue` | Optional starting value.                                                                                                               |
-| `placeholder`  | Optional, for text-like and number fields.                                                                                             |
+| `placeholder`  | Optional hint text, for text-like, `number` and `select` fields. On a masked field it replaces the generated `(___) ___-____` hint.    |
 | `mask`         | Optional, for text-like fields. See [Input masks](#input-masks).                                                                       |
 | `visibleWhen`  | Optional condition; the field only renders (and validates) when it's true.                                                             |
 | `validation`   | Optional list of rules: `min` / `max` (numbers), `minLength` / `maxLength` / `pattern` (text), each `{ "rule", "value", "message"? }`. |

@@ -8,6 +8,8 @@ export interface UseMaskInputOptions {
   value: string;
   /** Called with the new masked value. */
   onChange: (value: string, raw: string) => void;
+  /** Hint text. Defaults to the mask's shape, e.g. "(___) ___-____". */
+  placeholder?: string;
 }
 
 /**
@@ -19,7 +21,7 @@ export interface UseMaskInputOptions {
  * return <input {...props} />;
  * ```
  */
-export function useMaskInput({ mask, value, onChange }: UseMaskInputOptions) {
+export function useMaskInput({ mask, value, onChange, placeholder }: UseMaskInputOptions) {
   const ref = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
 
@@ -54,7 +56,7 @@ export function useMaskInput({ mask, value, onChange }: UseMaskInputOptions) {
     ref,
     value,
     onChange: handleChange,
-    placeholder: mask ? getMaskPlaceholder(mask) : undefined,
+    placeholder: placeholder ?? (mask ? getMaskPlaceholder(mask) : undefined),
     inputMode: digitsOnly ? ("numeric" as const) : undefined,
   };
 }

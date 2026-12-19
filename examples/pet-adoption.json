@@ -14,12 +14,14 @@
           "id": "fullName",
           "type": "text",
           "label": "Full name",
+          "placeholder": "Jane Doe",
           "required": true
         },
         {
           "id": "email",
           "type": "email",
           "label": "Email address",
+          "placeholder": "you@example.com",
           "required": true
         },
         {
@@ -67,6 +69,7 @@
           "id": "dogSize",
           "type": "select",
           "label": "Preferred size",
+          "placeholder": "Choose a size",
           "required": true,
           "options": [
             { "value": "small", "label": "Small (under 20 lb)" },
@@ -78,12 +81,14 @@
           "id": "dailyWalkMinutes",
           "type": "number",
           "label": "How many minutes a day can you walk your dog?",
+          "placeholder": "e.g. 30",
           "required": true
         },
         {
           "id": "trainingPlan",
           "type": "textarea",
           "label": "How do you plan to handle training?",
+          "placeholder": "Classes, books, a trainer…",
           "visibleWhen": { "field": "firstPet", "equals": true },
           "required": true
         }
@@ -121,6 +126,7 @@
           "id": "housingType",
           "type": "select",
           "label": "Type of home",
+          "placeholder": "Choose one",
           "required": true,
           "options": [
             { "value": "house", "label": "House" },

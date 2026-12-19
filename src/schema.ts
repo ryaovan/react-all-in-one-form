@@ -112,7 +112,12 @@ export const fieldSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...baseField,
     type: z.enum(["text", "email", "tel", "textarea"]),
-    placeholder: z.string().optional(),
+    placeholder: z
+      .string()
+      .optional()
+      .describe(
+        "Hint text shown while the field is empty. Overrides a mask's generated placeholder.",
+      ),
     defaultValue: z.string().optional(),
     mask: z
       .string()
@@ -127,12 +132,22 @@ export const fieldSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...baseField,
     type: z.literal("number"),
-    placeholder: z.string().optional(),
+    placeholder: z.string().optional().describe("Hint text shown while the field is empty."),
     defaultValue: z.number().optional(),
   }),
   z.strictObject({
     ...baseField,
-    type: z.enum(["select", "radio"]),
+    type: z.literal("select"),
+    options: z.array(optionSchema).min(1),
+    placeholder: z
+      .string()
+      .optional()
+      .describe('Prompt shown before an option is chosen, e.g. "Choose one…".'),
+    defaultValue: z.string().optional(),
+  }),
+  z.strictObject({
+    ...baseField,
+    type: z.literal("radio"),
     options: z.array(optionSchema).min(1),
     defaultValue: z.string().optional(),
   }),

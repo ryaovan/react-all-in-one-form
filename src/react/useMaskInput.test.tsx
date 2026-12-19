@@ -3,11 +3,12 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { useMaskInput } from "./useMaskInput";
 
-function MaskedInput({ mask }: { mask?: string }) {
+function MaskedInput({ mask, placeholder }: { mask?: string; placeholder?: string }) {
   const [value, setValue] = useState("");
   const [raw, setRaw] = useState("");
   const props = useMaskInput({
     mask,
+    placeholder,
     value,
     onChange: (v, r) => {
       setValue(v);
@@ -53,6 +54,11 @@ describe("useMaskInput", () => {
     fireEvent.input(input);
     expect(input.value).toBe("(551) 23");
     expect(input.selectionStart).toBe(3);
+  });
+
+  it("lets an explicit placeholder override the mask's", () => {
+    render(<MaskedInput mask="(999) 999-9999" placeholder="Landlord's number" />);
+    expect(screen.getByLabelText<HTMLInputElement>("phone").placeholder).toBe("Landlord's number");
   });
 
   it("passes input through when there is no mask", () => {
