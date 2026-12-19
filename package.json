@@ -1,5 +1,5 @@
 {
-  "name": "react-form-engine",
+  "name": "react-all-in-one-form",
   "version": "0.0.0",
   "private": true,
   "description": "Opinionated React + TypeScript form engine driven by a JSON config.",

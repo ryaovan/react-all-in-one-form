@@ -6,6 +6,6 @@ import { formConfigShapeSchema } from "../src/schema";
 const jsonSchema = z.toJSONSchema(formConfigShapeSchema, { target: "draft-2020-12", io: "input" });
 writeFileSync(
   new URL("../form-config.schema.json", import.meta.url),
-  JSON.stringify({ ...jsonSchema, title: "react-form-engine form config" }, null, 2) + "\n",
+  JSON.stringify({ ...jsonSchema, title: "react-all-in-one-form form config" }, null, 2) + "\n",
 );
 console.log("Wrote form-config.schema.json");

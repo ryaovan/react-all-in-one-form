@@ -1,4 +1,4 @@
-# react-form-engine
+# react-all-in-one-form
 
 An opinionated, all-in-one toolkit for building and rendering multi-step React forms, where a **JSON config is the source of truth** for the whole flow. The config describes the steps, the fields on each step, and the rules for what shows and where to go next — so you can spec out a form without being a form-development expert.
 
@@ -13,7 +13,7 @@ An opinionated, all-in-one toolkit for building and rendering multi-step React f
 
 ```tsx
 import { useMutation } from "@tanstack/react-query";
-import { parseFormConfig, useFormFlow } from "react-form-engine";
+import { parseFormConfig, useFormFlow } from "react-all-in-one-form";
 import petAdoption from "./pet-adoption.json";
 
 const config = parseFormConfig(petAdoption); // throws a ZodError listing every problem
@@ -52,7 +52,7 @@ Add `"$schema"` pointing at `form-config.schema.json` (shipped with the package,
 
 ```jsonc
 {
-  "$schema": "./node_modules/react-form-engine/form-config.schema.json",
+  "$schema": "./node_modules/react-all-in-one-form/form-config.schema.json",
   "id": "pet-adoption",       // unique form id
   "version": 1,               // bump when the config changes
   "title": "Pet Adoption Application",
