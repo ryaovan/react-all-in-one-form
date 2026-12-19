@@ -49,6 +49,7 @@ jobs:
   release:
     needs: ci
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: npm
     permissions:
       contents: write # push the version commit and tag, create the GitHub Release
@@ -70,9 +71,11 @@ jobs:
 
       - name: Bump version, commit and tag
         if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 5
         env:
           BUMP: ${{ inputs.bump }}
           PREID: ${{ inputs.preid }}
+          GIT_TERMINAL_PROMPT: "0" # fail instead of waiting for credentials
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -82,9 +85,24 @@ jobs:
             npm version "$BUMP" -m "Release v%s"
           fi
           tag="v$(node -p 'require("./package.json").version')"
+          # --atomic: the commit and tag land together or not at all. Each attempt is
+          # capped so a stalled connection fails fast instead of hanging the job.
           # Pushes made with GITHUB_TOKEN don't trigger workflows, so this tag won't
           # start a second release run.
-          git push origin HEAD:main "$tag"
+          for attempt in 1 2 3; do
+            if timeout 60 git push --atomic origin HEAD:main "$tag"; then
+              exit 0
+            fi
+            echo "::warning::git push attempt $attempt failed or timed out"
+            # If an attempt landed but its reply was lost, don't push again.
+            if [ "$(git ls-remote origin "refs/tags/$tag")" ]; then
+              echo "$tag is on GitHub; continuing."
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::Could not push the version commit and $tag to main"
+          exit 1
 
       - name: Resolve version
         id: version
