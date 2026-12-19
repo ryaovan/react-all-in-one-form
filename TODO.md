@@ -56,3 +56,13 @@ Configs should be easy for an AI to write from a human's description of the step
   - walk each route with `resolveFlow` / `getSections` and describe it in a sentence (see 2's plain-English report), so the human can confirm the branching matches what they meant.
 - **Reference material for the skill:** the README's config shape, `form-config.schema.json`, `examples/pet-adoption.json`, and a few short brief → config → report examples.
 - **Later:** an eval set of briefs with expected configs, to check the skill's output as the config format changes.
+
+## 4. Host the playground on www.randyvan.com
+
+Publish the playground as a live demo on the personal site, e.g. `www.randyvan.com/react-all-in-one-form`.
+
+- Build it as a static site: `vite build` with the playground config, and `base` set to the sub-path so assets resolve.
+- Decide how it gets there: a GitHub Actions job on release (or on pushes to main) that builds the playground and deploys it to wherever randyvan.com is hosted. That could mean pushing to the site's repo, or uploading to its host (Vercel, Netlify, Cloudflare Pages, GitHub Pages with the custom domain). Check how the site is hosted first.
+- Build against the published package version, so the demo matches what's on npm. Show the version in the playground header.
+- Drafts use `localStorage`; key them by version or clear them on config changes so old drafts don't break the demo.
+- Once it's live, link it from the README (a "Try it" badge or link near the top), the GitHub repo website field, and the npm package `homepage`.
