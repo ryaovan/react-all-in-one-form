@@ -31,3 +31,28 @@ A tool that explains the flow in plain language so a human can confirm the logic
 - List every distinct route through the form, with the answers that lead to it.
 - Possible homes: a "Check logic" tab in the playground, a CLI report, and/or annotations in `FormFlowDiagram`.
 - The engine already has the building blocks: `resolveFlow`, `getSections`, `findResumePoint`, and the config's `next` rules and `visibleWhen` conditions.
+
+## 3. A skill for AI-generated configs
+
+Configs should be easy for an AI to write from a human's description of the steps and goals. Ship a skill (e.g. `skills/form-config/SKILL.md`, usable by Claude Code and other agents) that turns a brief like "pet adoption: who you are, which pet, your home, landlord if renting, review" into a valid config.
+
+- **Input:** the human's steps, goals and any rules they mention, in plain language. Optionally the API it submits to (see 1).
+- **Output:** a config that passes `parseFormConfig`, with a `$schema` line, plus a short report.
+- **Intelligent defaults when the brief doesn't say.** Each default should be listed in the report so it can be overridden:
+  - field types from names and meaning (email → `email`, phone → `tel` with a mask, age → `number` with min/max, yes/no → `checkbox` or `radio`, a fixed set of choices → `select` or `radio`, documents → `file` with a sensible `accept` and `maxSize`);
+  - `required` for fields the goal can't work without, optional otherwise;
+  - ids in camelCase and step ids in kebab-case, labels in sentence case;
+  - one topic per step, about 3–6 fields each;
+  - a `review` step before `$submit`, and a fallback on every rule list;
+  - `visibleWhen` instead of an extra step when only one or two fields depend on an answer.
+- **Call out gaps worth checking**, at the end, ranked by impact:
+  - assumptions that change the flow (which branch a rule takes, what happens on "other" or "not sure");
+  - data that may be sensitive or regulated (IDs, health, finances) and whether it should be collected at all;
+  - validation guesses (age limits, file size, formats);
+  - fields the goal implies but the brief never mentions (consent or terms, contact preference);
+  - anything the API requires that no path collects (see 1).
+- **Self-check before answering:**
+  - run `parseFormConfig` (or the JSON Schema) and fix every error;
+  - walk each route with `resolveFlow` / `getSections` and describe it in a sentence (see 2's plain-English report), so the human can confirm the branching matches what they meant.
+- **Reference material for the skill:** the README's config shape, `form-config.schema.json`, `examples/pet-adoption.json`, and a few short brief → config → report examples.
+- **Later:** an eval set of briefs with expected configs, to check the skill's output as the config format changes.
