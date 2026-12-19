@@ -1,0 +1,206 @@
+{
+  "id": "pet-adoption",
+  "version": 1,
+  "title": "Pet Adoption Application",
+  "start": "about-you",
+  "steps": [
+    {
+      "id": "about-you",
+      "title": "About you",
+      "description": "Tell us a little about yourself.",
+      "fields": [
+        {
+          "id": "fullName",
+          "type": "text",
+          "label": "Full name",
+          "required": true
+        },
+        {
+          "id": "email",
+          "type": "email",
+          "label": "Email address",
+          "required": true
+        },
+        {
+          "id": "age",
+          "type": "number",
+          "label": "Age",
+          "required": true,
+          "validation": [
+            { "rule": "min", "value": 18, "message": "You must be 18 or older to adopt." }
+          ]
+        }
+      ],
+      "next": "pet-choice"
+    },
+    {
+      "id": "pet-choice",
+      "title": "Which pet?",
+      "fields": [
+        {
+          "id": "petType",
+          "type": "radio",
+          "label": "What kind of pet are you looking for?",
+          "required": true,
+          "options": [
+            { "value": "dog", "label": "Dog" },
+            { "value": "cat", "label": "Cat" }
+          ]
+        },
+        {
+          "id": "firstPet",
+          "type": "checkbox",
+          "label": "This will be my first pet"
+        }
+      ],
+      "next": [
+        { "if": { "field": "petType", "equals": "dog" }, "goTo": "dog-details" },
+        { "if": { "field": "petType", "equals": "cat" }, "goTo": "cat-details" }
+      ]
+    },
+    {
+      "id": "dog-details",
+      "title": "Dog preferences",
+      "fields": [
+        {
+          "id": "dogSize",
+          "type": "select",
+          "label": "Preferred size",
+          "required": true,
+          "options": [
+            { "value": "small", "label": "Small (under 20 lb)" },
+            { "value": "medium", "label": "Medium (20–50 lb)" },
+            { "value": "large", "label": "Large (over 50 lb)" }
+          ]
+        },
+        {
+          "id": "dailyWalkMinutes",
+          "type": "number",
+          "label": "How many minutes a day can you walk your dog?",
+          "required": true
+        },
+        {
+          "id": "trainingPlan",
+          "type": "textarea",
+          "label": "How do you plan to handle training?",
+          "visibleWhen": { "field": "firstPet", "equals": true },
+          "required": true
+        }
+      ],
+      "next": "home"
+    },
+    {
+      "id": "cat-details",
+      "title": "Cat preferences",
+      "fields": [
+        {
+          "id": "indoorOnly",
+          "type": "radio",
+          "label": "Will the cat be indoor-only?",
+          "required": true,
+          "options": [
+            { "value": "yes", "label": "Yes" },
+            { "value": "no", "label": "No, indoor/outdoor" }
+          ]
+        },
+        {
+          "id": "otherCats",
+          "type": "number",
+          "label": "How many cats do you already have?",
+          "defaultValue": 0
+        }
+      ],
+      "next": "home"
+    },
+    {
+      "id": "home",
+      "title": "Your home",
+      "fields": [
+        {
+          "id": "housingType",
+          "type": "select",
+          "label": "Type of home",
+          "required": true,
+          "options": [
+            { "value": "house", "label": "House" },
+            { "value": "apartment", "label": "Apartment" },
+            { "value": "other", "label": "Other" }
+          ]
+        },
+        {
+          "id": "housingTypeOther",
+          "type": "text",
+          "label": "Please describe your home",
+          "visibleWhen": { "field": "housingType", "equals": "other" },
+          "required": true
+        },
+        {
+          "id": "hasFencedYard",
+          "type": "checkbox",
+          "label": "My home has a fenced yard",
+          "visibleWhen": {
+            "all": [
+              { "field": "housingType", "equals": "house" },
+              { "field": "petType", "equals": "dog" }
+            ]
+          }
+        },
+        {
+          "id": "ownership",
+          "type": "radio",
+          "label": "Do you own or rent?",
+          "required": true,
+          "options": [
+            { "value": "own", "label": "Own" },
+            { "value": "rent", "label": "Rent" }
+          ]
+        }
+      ],
+      "next": [
+        { "if": { "field": "ownership", "equals": "rent" }, "goTo": "landlord" },
+        { "goTo": "review" }
+      ]
+    },
+    {
+      "id": "landlord",
+      "title": "Landlord details",
+      "description": "Renters need landlord approval before we can place a pet.",
+      "fields": [
+        {
+          "id": "landlordName",
+          "type": "text",
+          "label": "Landlord name",
+          "required": true
+        },
+        {
+          "id": "landlordPhone",
+          "type": "tel",
+          "label": "Landlord phone",
+          "required": true
+        },
+        {
+          "id": "petsAllowed",
+          "type": "checkbox",
+          "label": "My lease allows pets",
+          "required": true
+        }
+      ],
+      "next": "review"
+    },
+    {
+      "id": "review",
+      "type": "review",
+      "title": "Review and submit",
+      "description": "Check your answers before submitting.",
+      "fields": [
+        {
+          "id": "agreeToTerms",
+          "type": "checkbox",
+          "label": "I confirm the information above is accurate",
+          "required": true
+        }
+      ],
+      "next": "$submit"
+    }
+  ]
+}
