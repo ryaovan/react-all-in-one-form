@@ -1,9 +1,9 @@
 {
   "name": "react-all-in-one-form",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Opinionated React + TypeScript form engine driven by a JSON config.",
   "license": "MIT",
+  "author": "ryaovan",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ryaovan/react-all-in-one-form.git"
@@ -54,8 +54,15 @@
   },
   "files": [
     "dist",
+    "visualizer",
     "form-config.schema.json"
   ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "dev": "vite --config playground/vite.config.ts",
     "build": "tsup",
@@ -66,7 +73,9 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
+    "prepublishOnly": "npm run check && npm run schema:json && npm run build"
   },
   "peerDependencies": {
     "@xyflow/react": "^13",

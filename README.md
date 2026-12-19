@@ -9,6 +9,20 @@ An opinionated, all-in-one toolkit for building and rendering multi-step React f
 
 > Status: early. The API and config format will change.
 
+## Install
+
+```bash
+npm install react-all-in-one-form
+```
+
+Needs React 18 or later. Zod comes with the package. For the [flow visualizer](#flow-visualizer), also install React Flow: `npm install @xyflow/react`.
+
+Editors can autocomplete and check config files against the bundled JSON Schema:
+
+```json
+{ "$schema": "./node_modules/react-all-in-one-form/form-config.schema.json" }
+```
+
 ## Quick look
 
 Three pieces: the **JSON config** (the form definition), **your input components** (one per field type), and **`FlowManagerProvider`** (runs the flow and renders the right component for each field).

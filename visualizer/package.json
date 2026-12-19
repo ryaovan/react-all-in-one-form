@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "main": "../dist/visualizer.cjs",
+  "module": "../dist/visualizer.js",
+  "types": "../dist/visualizer.d.ts"
+}
