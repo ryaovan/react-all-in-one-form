@@ -1,9 +1,14 @@
 # Publishes to npm and creates a GitHub Release. Two ways to start it:
 #
-# 1. Manually (Actions → Release → Run workflow, or `gh workflow run release.yml -f bump=minor`):
-#    bumps package.json, commits "Release vX.Y.Z" to main, tags it, then publishes.
+# 1. Manually (Actions → Release → Run workflow, or `gh workflow run release.yml`):
+#    bumps package.json, regenerates CHANGELOG.md, commits "chore(release): vX.Y.Z" to main,
+#    tags it, then publishes. The default bump, "auto", picks the version from the
+#    Conventional Commits since the last release (git-cliff, see cliff.toml): feat → minor,
+#    fix → patch, and breaking changes → minor while below 1.0.
 # 2. Pushing a version tag yourself, e.g. after `npm version patch && git push --follow-tags`.
-#    The tag must match package.json's version.
+#    The tag must match package.json's version. CHANGELOG.md isn't updated in this path.
+#
+# Release notes on GitHub are this version's section of the changelog.
 #
 # Pre-release versions (1.2.0-beta.0) are published under the npm dist-tag "next" and
 # marked as pre-releases on GitHub; everything else becomes "latest".
@@ -20,10 +25,11 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: Version bump
+        description: Version bump ("auto" reads the Conventional Commits since the last release)
         type: choice
-        default: patch
+        default: auto
         options:
+          - auto
           - patch
           - minor
           - major
@@ -63,6 +69,8 @@ jobs:
           exit 1
 
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history and tags, for the changelog
 
       - uses: actions/setup-node@v7
         with:
@@ -70,7 +78,9 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org
 
-      - name: Bump version, commit and tag
+      - run: npm ci
+
+      - name: Bump version, update changelog, commit and tag
         if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 5
         env:
@@ -80,12 +90,25 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [[ "$BUMP" == pre* ]]; then
-            npm version "$BUMP" --preid "$PREID" -m "Release v%s"
+          current="v$(node -p 'require("./package.json").version')"
+          if [ "$BUMP" = auto ]; then
+            next="$(npx git-cliff --bumped-version)"
+            if [ "$next" = "$current" ]; then
+              echo "::error::No feat, fix or breaking commits since $current. Pick a bump explicitly."
+              exit 1
+            fi
+            npm version "${next#v}" --no-git-tag-version
+          elif [[ "$BUMP" == pre* ]]; then
+            npm version "$BUMP" --preid "$PREID" --no-git-tag-version
           else
-            npm version "$BUMP" -m "Release v%s"
+            npm version "$BUMP" --no-git-tag-version
           fi
           tag="v$(node -p 'require("./package.json").version')"
+          echo "Bumping $current → $tag"
+          npx git-cliff --tag "$tag" --output CHANGELOG.md
+          git add package.json package-lock.json CHANGELOG.md
+          git commit -m "chore(release): $tag"
+          git tag -a "$tag" -m "$tag"
           # --atomic: the commit and tag land together or not at all. Each attempt is
           # capped so a stalled connection fails fast instead of hanging the job.
           # Pushes made with GITHUB_TOKEN don't trigger workflows, so this tag won't
@@ -123,8 +146,6 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Releasing $tag (npm dist-tag: $dist_tag)" >> "$GITHUB_STEP_SUMMARY"
 
-      - run: npm ci
-
       # Skipped if this version is already on npm, so a failed run can be re-run safely.
       # prepublishOnly runs the checks, regenerates the JSON Schema and builds.
       - name: Publish to npm
@@ -153,11 +174,17 @@ jobs:
           fi
           name="$(node -p 'require("./package.json").name')"
           tarball="$(npm pack --ignore-scripts --silent)"
+          # Notes: an npm link, then this version's section of the changelog.
+          {
+            echo "📦 [\`$name@$VERSION\` on npm](https://www.npmjs.com/package/$name/v/$VERSION)"
+            echo
+            npx git-cliff --latest --strip all
+          } > release-notes.md
+          cat release-notes.md
           flags=()
           [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
           gh release create "$TAG" "$tarball" \
             --verify-tag \
             --title "$TAG" \
-            --generate-notes \
-            --notes "📦 [\`$name@$VERSION\` on npm](https://www.npmjs.com/package/$name/v/$VERSION)" \
+            --notes-file release-notes.md \
             "${flags[@]}"

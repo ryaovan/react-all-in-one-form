@@ -4,3 +4,4 @@ node_modules
 package-lock.json
 form-config.schema.json
 .claude
+CHANGELOG.md

@@ -55,7 +55,8 @@
   "files": [
     "dist",
     "visualizer",
-    "form-config.schema.json"
+    "form-config.schema.json",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=18"
@@ -75,7 +76,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
-    "prepublishOnly": "npm run check && npm run schema:json && npm run build"
+    "prepublishOnly": "npm run check && npm run schema:json && npm run build",
+    "changelog": "git-cliff --output CHANGELOG.md"
   },
   "peerDependencies": {
     "@xyflow/react": "^13",
@@ -110,6 +112,7 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "git-cliff": "^2.14.2",
     "globals": "^17.15.0",
     "jsdom": "^26.1.0",
     "lucide-react": "^1.94.0",
