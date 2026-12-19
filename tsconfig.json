@@ -13,7 +13,11 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "react-all-in-one-form": ["./src/index.ts"],
+      "react-all-in-one-form/visualizer": ["./src/visualizer/index.ts"]
+    }
   },
   "include": [
     "src",

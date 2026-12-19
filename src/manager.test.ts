@@ -1,0 +1,139 @@
+import { describe, expect, it, vi } from "vitest";
+import example from "../examples/pet-adoption.json";
+import type { Answers } from "./engine";
+import { FlowManager } from "./manager";
+import { parseFormConfig } from "./schema";
+
+const config = parseFormConfig(example);
+const aboutYou = { fullName: "Ada", email: "ada@example.com", age: 30 };
+
+describe("FlowManager", () => {
+  it("starts at the config's start step with default values", () => {
+    const m = new FlowManager(config);
+    const s = m.getSnapshot();
+    expect(s.step.id).toBe("about-you");
+    expect(s.history).toEqual(["about-you"]);
+    expect(s.answers.otherCats).toBe(0);
+    expect(s.fields.map((f) => f.id)).toEqual(["fullName", "email", "age"]);
+    expect(s.canGoBack).toBe(false);
+  });
+
+  it("notifies subscribers on change and stops after unsubscribe", () => {
+    const m = new FlowManager(config);
+    const listener = vi.fn();
+    const unsubscribe = m.subscribe(listener);
+    m.setAnswer("fullName", "Ada");
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    m.setAnswer("fullName", "Grace");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores no-op updates", () => {
+    const m = new FlowManager(config, { initialAnswers: { fullName: "Ada" } });
+    const listener = vi.fn();
+    m.subscribe(listener);
+    const before = m.getSnapshot();
+    m.setAnswer("fullName", "Ada");
+    expect(listener).not.toHaveBeenCalled();
+    expect(m.getSnapshot()).toBe(before);
+  });
+
+  it("keeps unchanged parts of the snapshot identical", () => {
+    const m = new FlowManager(config);
+    const before = m.getSnapshot();
+    m.setAnswer("fullName", "Ada");
+    const after = m.getSnapshot();
+    expect(after).not.toBe(before);
+    expect(after.fields).toBe(before.fields);
+    expect(after.history).toBe(before.history);
+    expect(after.step).toBe(before.step);
+  });
+
+  it("updates visible fields when an answer changes them", () => {
+    const m = new FlowManager(config, {
+      initialAnswers: {
+        ...aboutYou,
+        petType: "dog",
+        firstPet: false,
+        dogSize: "small",
+        dailyWalkMinutes: 20,
+      },
+    });
+    void m.next();
+    void m.next();
+    expect(m.getSnapshot().step.id).toBe("dog-details");
+    expect(m.getSnapshot().fields.map((f) => f.id)).not.toContain("trainingPlan");
+    m.setAnswer("firstPet", true);
+    expect(m.getSnapshot().fields.map((f) => f.id)).toContain("trainingPlan");
+  });
+
+  it("blocks next() on invalid answers and clears an error once the field changes", async () => {
+    const m = new FlowManager(config);
+    expect(await m.next()).toBe(false);
+    expect(m.getSnapshot().errors).toMatchObject({ fullName: "Required", email: "Required" });
+    m.setAnswer("fullName", "Ada");
+    expect(m.getSnapshot().errors.fullName).toBeUndefined();
+    expect(m.getSnapshot().errors.email).toBe("Required");
+  });
+
+  it("validateField flags bad values but not empty ones", () => {
+    const m = new FlowManager(config);
+    expect(m.validateField("email")).toBe(true);
+    expect(m.getSnapshot().errors).toEqual({});
+    m.setAnswer("email", "nope");
+    expect(m.validateField("email")).toBe(false);
+    expect(m.getSnapshot().errors.email).toBe("Enter a valid email address");
+    m.setAnswer("email", "a@b.co");
+    expect(m.validateField("email")).toBe(true);
+    expect(m.getSnapshot().errors).toEqual({});
+  });
+
+  it("goToStep jumps back to a visited step only", async () => {
+    const m = new FlowManager(config, { initialAnswers: { ...aboutYou, petType: "cat" } });
+    await m.next();
+    await m.next();
+    expect(m.getSnapshot().history).toEqual(["about-you", "pet-choice", "cat-details"]);
+    m.goToStep("about-you");
+    expect(m.getSnapshot().history).toEqual(["about-you"]);
+    expect(() => m.goToStep("landlord")).toThrow(/hasn't been visited/);
+  });
+
+  it("submits cleaned answers and tracks status", async () => {
+    let resolve!: () => void;
+    const onSubmit = vi.fn((_answers: Answers) => new Promise<void>((r) => (resolve = r)));
+    const m = new FlowManager(config, {
+      onSubmit,
+      initialAnswers: {
+        ...aboutYou,
+        petType: "cat",
+        indoorOnly: "yes",
+        dogSize: "large", // abandoned branch: must not be submitted
+        housingType: "apartment",
+        ownership: "own",
+        agreeToTerms: true,
+      },
+    });
+    for (let i = 0; i < 4; i++) await m.next();
+    expect(m.getSnapshot().step.id).toBe("review");
+    expect(m.getSnapshot().isLastStep).toBe(true);
+    expect(m.getSnapshot().review.length).toBeGreaterThan(0);
+
+    const done = m.next();
+    expect(m.getSnapshot().status).toBe("submitting");
+    expect(await m.next()).toBe(false); // double submit ignored
+    resolve();
+    expect(await done).toBe(true);
+    expect(m.getSnapshot().status).toBe("success");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty("dogSize");
+  });
+
+  it("reset starts over", async () => {
+    const m = new FlowManager(config, { initialAnswers: aboutYou });
+    await m.next();
+    m.reset();
+    expect(m.getSnapshot().history).toEqual(["about-you"]);
+    expect(m.getSnapshot().answers.fullName).toBeUndefined();
+  });
+});

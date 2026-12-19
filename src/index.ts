@@ -42,11 +42,46 @@ export {
 } from "./engine";
 
 export {
+  FlowManager,
+  type FlowManagerOptions,
+  type FlowSnapshot,
+  type SubmitStatus,
+} from "./manager";
+
+export {
   useFormFlow,
+  useFlowManager,
   type UseFormFlowOptions,
   type FormFlow,
-  type SubmitStatus,
 } from "./react/useFormFlow";
+
+export {
+  FlowManagerProvider,
+  FlowFields,
+  FlowField,
+  FlowForm,
+  defineFieldComponents,
+  useFlow,
+  useFlowSelector,
+  useFlowStep,
+  useFlowFields,
+  useFlowField,
+  useFlowAnswers,
+  useFlowErrors,
+  useFlowReview,
+  useFlowNavigation,
+  useFlowManagerInstance,
+  type FlowManagerProviderProps,
+  type FlowFormProps,
+  type FieldComponents,
+  type FieldComponentProps,
+  type FieldOfType,
+  type FieldValue,
+  type NativeInputProps,
+  type FlowStepInfo,
+  type FlowFieldState,
+  type FlowNavigation,
+} from "./react/FlowManagerProvider";
 
 export {
   parseMask,

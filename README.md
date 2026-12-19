@@ -11,50 +11,136 @@ An opinionated, all-in-one toolkit for building and rendering multi-step React f
 
 ## Quick look
 
+Three pieces: the **JSON config** (the form definition), **your input components** (one per field type), and **`FlowManagerProvider`** (runs the flow and renders the right component for each field).
+
 ```tsx
 import { useMutation } from "@tanstack/react-query";
-import { parseFormConfig, useFormFlow } from "react-all-in-one-form";
+import {
+  FlowFields,
+  FlowForm,
+  FlowManagerProvider,
+  defineFieldComponents,
+  parseFormConfig,
+  useFlowNavigation,
+  useFlowStep,
+  type FieldComponentProps,
+  type FieldOfType,
+} from "react-all-in-one-form";
 import petAdoption from "./pet-adoption.json";
 
 const config = parseFormConfig(petAdoption); // throws a ZodError listing every problem
 
+// 1. Your inputs: write each once, style however you like.
+function TextInput({
+  field,
+  inputProps,
+  error,
+  errorId,
+}: FieldComponentProps<FieldOfType<"text">>) {
+  return (
+    <div>
+      <label htmlFor={inputProps.id}>{field.label}</label>
+      <input {...inputProps} /> {/* value, onChange, mask, placeholder, aria-* all wired */}
+      {error && <p id={errorId}>{error}</p>}
+    </div>
+  );
+}
+
+const components = defineFieldComponents({
+  text: TextInput,
+  email: TextInput,
+  tel: TextInput,
+  number: NumberInput,
+  textarea: TextArea,
+  select: Select,
+  radio: RadioGroup,
+  checkbox: Checkbox,
+});
+
+// 2. The flow: the provider owns state; components read it with hooks.
 function PetAdoptionForm() {
   const submit = useMutation({ mutationFn: (answers) => api.post("/applications", answers) });
-  const form = useFormFlow(config, { onSubmit: submit.mutateAsync });
-
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        form.next();
-      }}
-    >
-      <h2>{form.step.title}</h2>
-      {form.fields.map((field) => (
-        <MyField
-          key={field.id}
-          field={field}
-          value={form.answers[field.id]}
-          onChange={(v) => form.setAnswer(field.id, v)}
-          error={form.errors[field.id]}
-        />
-      ))}
-      {form.canGoBack && (
-        <button type="button" onClick={form.back}>
-          Back
-        </button>
-      )}
-      <button type="submit" disabled={form.status === "submitting"}>
-        {form.isLastStep ? "Submit" : "Next"}
+    <FlowManagerProvider config={config} components={components} onSubmit={submit.mutateAsync}>
+      <FlowForm>
+        <StepHeader />
+        <FlowFields /> {/* the current step's visible fields, each with its component */}
+        <NavButtons />
+      </FlowForm>
+    </FlowManagerProvider>
+  );
+}
+
+function StepHeader() {
+  const { step, number } = useFlowStep();
+  return (
+    <h2>
+      {number}. {step.title}
+    </h2>
+  );
+}
+
+function NavButtons() {
+  const { back, canGoBack, isLastStep, isSubmitting } = useFlowNavigation();
+  return (
+    <>
+      <button type="button" onClick={back} disabled={!canGoBack}>
+        Back
       </button>
-    </form>
+      <button type="submit" disabled={isSubmitting}>
+        {isLastStep ? "Submit" : "Next"}
+      </button>
+    </>
   );
 }
 ```
 
-`useFormFlow` gives you the current `step`, its visible `fields`, `answers`, `errors`, `next()` / `back()`, the `path` the answers lead through (for progress bars), `review` data for a review step, and submit `status`. Components for rendering fields come next; for now you bring your own.
-
 `onSubmit` receives only answers that count: fields that were visible on steps the user actually went through. If someone picks "dog", fills in dog details, goes back and picks "cat", the dog answers aren't submitted.
+
+## FlowManagerProvider
+
+The provider owns the flow: answers, step history, validation (Zod, from the config), navigation by the config's rules, and submission. Everything below it reads state through hooks that subscribe to just what they use, so typing in one field re-renders that field, not the form.
+
+### Field components
+
+Each component in `components` receives `FieldComponentProps`:
+
+| Prop            | Description                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `field`         | The field's config entry, narrowed by type (`options` on select/radio, `mask` on text, …).                                                             |
+| `value`         | The answer: `string` for text-like/select/radio, `number` for number, `boolean` for checkbox.                                                          |
+| `onChange`      | Set the answer.                                                                                                                                        |
+| `onBlur`        | Validates the field early (empty fields aren't flagged until Next).                                                                                    |
+| `error`         | Message to show, if any.                                                                                                                               |
+| `required`      | From the config.                                                                                                                                       |
+| `id`, `errorId` | Stable DOM ids for `<label htmlFor>` and `aria-describedby`.                                                                                           |
+| `inputProps`    | For text, email, tel and number: spread onto an `<input>` and you get value, change handling, input masking with caret handling, placeholder and a11y. |
+
+Only register the types your configs use: a missing one throws an error naming the field. Override a single field with `fieldComponents={{ landlordPhone: FancyPhoneInput }}`.
+
+### Hooks
+
+| Hook                       | Returns                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `useFlowStep()`            | `step`, `number` (1-based), `path` / `pathIndex` (progress), `isFirstStep`, `isLastStep`, `isReview`    |
+| `useFlowFields()`          | The current step's visible fields                                                                       |
+| `useFlowField(id)`         | One field's `field`, `value`, `error`, `visible`, `setValue`, `validate`                                |
+| `useFlowNavigation()`      | `next`, `back`, `goToStep`, `reset`, `canGoBack`, `isLastStep`, `status`, `isSubmitting`, `submitError` |
+| `useFlowAnswers()`         | All answers so far                                                                                      |
+| `useFlowErrors()`          | Errors on the current step                                                                              |
+| `useFlowReview()`          | Answered fields grouped by step, for a `type: "review"` step (each with a `displayValue`)               |
+| `useFlowSelector(fn)`      | Any slice of state; re-renders only when that slice changes                                             |
+| `useFlowManagerInstance()` | The `FlowManager`, for imperative calls (`setAnswers`, `getSubmission`, …)                              |
+
+### Components
+
+- `<FlowForm>`: a `<form>` whose submit (Enter or a submit button) runs `next()`. With no children it renders `<FlowFields />`.
+- `<FlowFields />`: the current step's visible fields.
+- `<FlowField id="…" />`: one field, for hand-placed layouts. Renders nothing when the field is hidden or on another step.
+
+### Without React context
+
+`FlowManager` is the state machine underneath, usable on its own (`new FlowManager(config, { onSubmit })`, then `subscribe` / `getSnapshot` / `setAnswer` / `next`). `useFormFlow(config, options)` returns the whole state plus actions from one hook, for small forms.
 
 ## Example
 

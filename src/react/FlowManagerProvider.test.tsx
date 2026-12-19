@@ -1,0 +1,310 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Profiler } from "react";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import example from "../../examples/pet-adoption.json";
+import { parseFormConfig } from "../schema";
+import {
+  FlowField,
+  FlowFields,
+  FlowForm,
+  FlowManagerProvider,
+  defineFieldComponents,
+  useFlowField,
+  useFlowNavigation,
+  useFlowReview,
+  useFlowStep,
+  type FieldComponentProps,
+  type FieldOfType,
+  type FieldValue,
+  type NativeInputProps,
+} from "./FlowManagerProvider";
+
+const config = parseFormConfig(example);
+
+// A minimal component kit, the kind a user writes once.
+function Text({
+  field,
+  inputProps,
+  error,
+  errorId,
+}: FieldComponentProps<FieldOfType<"text" | "email" | "tel">>) {
+  return (
+    <div>
+      <label htmlFor={inputProps.id}>{field.label}</label>
+      <input {...inputProps} />
+      {error && <p id={errorId}>{error}</p>}
+    </div>
+  );
+}
+function NumberInput({ field, inputProps, error }: FieldComponentProps<FieldOfType<"number">>) {
+  return (
+    <div>
+      <label htmlFor={inputProps.id}>{field.label}</label>
+      <input {...inputProps} />
+      {error && <p>{error}</p>}
+    </div>
+  );
+}
+function Choice({
+  field,
+  value,
+  onChange,
+  error,
+}: FieldComponentProps<FieldOfType<"radio" | "select">>) {
+  return (
+    <fieldset>
+      <legend>{field.label}</legend>
+      {field.options.map((o) => (
+        <label key={o.value}>
+          <input type="radio" checked={value === o.value} onChange={() => onChange(o.value)} />
+          {o.label}
+        </label>
+      ))}
+      {error && <p>{error}</p>}
+    </fieldset>
+  );
+}
+function Check({
+  field,
+  value,
+  onChange,
+  id,
+  error,
+}: FieldComponentProps<FieldOfType<"checkbox">>) {
+  return (
+    <div>
+      <input
+        id={id}
+        type="checkbox"
+        checked={value === true}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <label htmlFor={id}>{field.label}</label>
+      {error && <p>{error}</p>}
+    </div>
+  );
+}
+function TextArea({ field, value, onChange, id }: FieldComponentProps<FieldOfType<"textarea">>) {
+  return (
+    <div>
+      <label htmlFor={id}>{field.label}</label>
+      <textarea id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+const components = defineFieldComponents({
+  text: Text,
+  email: Text,
+  tel: Text,
+  number: NumberInput,
+  radio: Choice,
+  select: Choice,
+  checkbox: Check,
+  textarea: TextArea,
+});
+
+function StepTitle() {
+  const { step, number } = useFlowStep();
+  return (
+    <h1>
+      {number}. {step.title}
+    </h1>
+  );
+}
+
+function Nav() {
+  const { back, canGoBack, isLastStep, status } = useFlowNavigation();
+  return (
+    <>
+      <button type="button" onClick={back} disabled={!canGoBack}>
+        Back
+      </button>
+      <button type="submit">{isLastStep ? "Submit" : "Next"}</button>
+      <output>{status}</output>
+    </>
+  );
+}
+
+function Review() {
+  const review = useFlowReview();
+  return (
+    <ul>
+      {review
+        .flatMap((r) => r.fields)
+        .map((f) => (
+          <li key={f.id}>
+            {f.label}: {f.displayValue}
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+function App({ onSubmit = vi.fn() }: { onSubmit?: (a: unknown) => unknown }) {
+  return (
+    <FlowManagerProvider config={config} components={components} onSubmit={onSubmit}>
+      <FlowForm>
+        <StepTitle />
+        <Review />
+        <FlowFields />
+        <Nav />
+      </FlowForm>
+    </FlowManagerProvider>
+  );
+}
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name: string) => act(() => fireEvent.click(screen.getByRole("button", { name })));
+const heading = () => screen.getByRole("heading").textContent;
+
+describe("FlowManagerProvider", () => {
+  it("renders each field with the component registered for its type and walks the flow", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<App onSubmit={onSubmit} />);
+    expect(heading()).toBe("1. About you");
+
+    // Validation errors come from the config.
+    await click("Next");
+    expect(screen.getAllByText("Required")).toHaveLength(3);
+
+    type("Full name", "Ada");
+    type("Email address", "ada@example.com");
+    type("Age", "30");
+    await click("Next");
+    expect(heading()).toBe("2. Which pet?");
+
+    fireEvent.click(screen.getByLabelText("Dog"));
+    await click("Next");
+    expect(heading()).toBe("3. Dog preferences");
+
+    // Conditional field appears only when its rule matches.
+    expect(screen.queryByLabelText("How do you plan to handle training?")).toBeNull();
+    await click("Back");
+    fireEvent.click(screen.getByLabelText("This will be my first pet"));
+    await click("Next");
+    expect(screen.getByLabelText("How do you plan to handle training?")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Medium (20–50 lb)"));
+    type("How many minutes a day can you walk your dog?", "45");
+    type("How do you plan to handle training?", "Classes");
+    await click("Next");
+
+    fireEvent.click(screen.getByLabelText("House"));
+    fireEvent.click(screen.getByLabelText("Rent"));
+    await click("Next");
+    expect(heading()).toBe("5. Landlord details");
+
+    // Masked input formats as you type.
+    type("Landlord phone", "5550100100");
+    expect(screen.getByLabelText<HTMLInputElement>("Landlord phone").value).toBe("(555) 010-0100");
+    type("Landlord name", "Bob");
+    fireEvent.click(screen.getByLabelText("My lease allows pets"));
+    await click("Next");
+
+    expect(heading()).toBe("6. Review and submit");
+    expect(screen.getByText("Preferred size: Medium (20–50 lb)")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("I confirm the information above is accurate"));
+    await click("Submit");
+
+    expect(screen.getByRole("status").textContent).toBe("success");
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        petType: "dog",
+        landlordPhone: "(555) 010-0100",
+        dailyWalkMinutes: 45,
+      }),
+    );
+  });
+
+  it("wires a11y attributes and validates on blur", () => {
+    render(<App />);
+    const email = screen.getByLabelText<HTMLInputElement>("Email address");
+    expect(email.required).toBe(true);
+    expect(email.placeholder).toBe("you@example.com");
+    fireEvent.change(email, { target: { value: "nope" } });
+    fireEvent.blur(email);
+    expect(screen.getByText("Enter a valid email address")).toBeTruthy();
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(email.getAttribute("aria-describedby")).toBe(
+      screen.getByText("Enter a valid email address").id,
+    );
+  });
+
+  it("re-renders only the field that changed", () => {
+    const renders: Record<string, number> = {};
+    const count = (id: string) => () => (renders[id] = (renders[id] ?? 0) + 1);
+    function Field({ id }: { id: string }) {
+      const { field, value, setValue } = useFlowField(id);
+      return (
+        <label>
+          {field.label}
+          <input value={(value as string) ?? ""} onChange={(e) => setValue(e.target.value)} />
+        </label>
+      );
+    }
+    render(
+      <FlowManagerProvider config={config} components={components}>
+        <Profiler id="fullName" onRender={count("fullName")}>
+          <Field id="fullName" />
+        </Profiler>
+        <Profiler id="email" onRender={count("email")}>
+          <Field id="email" />
+        </Profiler>
+      </FlowManagerProvider>,
+    );
+    const before = { ...renders };
+    type("Full name", "A");
+    type("Full name", "Ad");
+    expect(renders.fullName).toBe(before.fullName! + 2);
+    expect(renders.email).toBe(before.email);
+  });
+
+  it("supports per-field component overrides and hand-placed fields", () => {
+    function Stars({ field }: FieldComponentProps) {
+      return <p>custom {field.id}</p>;
+    }
+    render(
+      <FlowManagerProvider
+        config={config}
+        components={components}
+        fieldComponents={{ email: Stars }}
+      >
+        <FlowField id="email" />
+        <FlowField id="dogSize" />
+      </FlowManagerProvider>,
+    );
+    expect(screen.getByText("custom email")).toBeTruthy();
+    expect(screen.queryByText("Preferred size")).toBeNull(); // not on the current step
+  });
+
+  it("explains a missing component and hooks used outside the provider", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() =>
+      render(
+        <FlowManagerProvider config={config} components={{ text: Text }}>
+          <FlowField id="email" />
+        </FlowManagerProvider>,
+      ),
+    ).toThrow(/No component registered for field type "email"/);
+    expect(() => render(<StepTitle />)).toThrow(/inside <FlowManagerProvider>/);
+    spy.mockRestore();
+  });
+});
+
+describe("types", () => {
+  it("narrows field config, value and inputProps by type", () => {
+    expectTypeOf<FieldOfType<"text">["type"]>().toEqualTypeOf<"text">();
+    expectTypeOf<FieldOfType<"select">>().toHaveProperty("options");
+    expectTypeOf<FieldOfType<"text">>().toHaveProperty("mask");
+    expectTypeOf<FieldValue<FieldOfType<"number">>>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<FieldValue<FieldOfType<"checkbox">>>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<FieldValue<FieldOfType<"radio">>>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<
+      FieldComponentProps<FieldOfType<"tel">>["inputProps"]
+    >().toEqualTypeOf<NativeInputProps>();
+    expectTypeOf<
+      FieldComponentProps<FieldOfType<"textarea">>["inputProps"]
+    >().toEqualTypeOf<undefined>();
+  });
+});
